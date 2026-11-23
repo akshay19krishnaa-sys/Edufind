@@ -72,7 +72,31 @@ const Icon = {
       <path d="M9.5 12.5c-4.4 0-8-3.6-8-8 0-.5.4-.9.9-1.3l1.2-.8c.4-.3.9-.1 1.1.3l.8 1.8c.2.4 0 .9-.4 1.1l-.6.4c.5 1.3 1.5 2.3 2.8 2.8l.4-.6c.3-.4.8-.6 1.1-.4l1.8.8c.4.2.6.7.3 1.1l-.8 1.2c-.4.5-.8.9-1.3.9-.1-.3-.3-.3-.3-.3z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/>
     </svg>
   ),
+  plus: (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+    </svg>
+  ),
+  trash: (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M2.5 4h11M5.5 4V2.5a1 1 0 011-1h3a1 1 0 011 1V4M13 4v9.5a1.5 1.5 0 01-1.5 1.5h-7A1.5 1.5 0 013 13.5V4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+    </svg>
+  ),
 };
+
+const COURSE_CATEGORIES = [
+  "Web Development",
+  "Data Science & AI",
+  "Cloud & DevOps",
+  "Mobile App Development",
+  "Cybersecurity",
+  "UI/UX Design",
+  "Business & Management",
+  "Programming & Engineering",
+  "General",
+];
+const COURSE_LEVELS = ["Beginner", "Intermediate", "Advanced", "All Levels"];
+const COURSE_MODES = ["Offline", "Online", "Hybrid"];
 
 function formatFees(val) {
   if (val == null || val === "") return "Not specified";
@@ -117,8 +141,30 @@ function InstituteDashboard() {
     duration: "",
     contactPhone: "",
     image: "",
+    logo: "",
+    logoPublicId: "",
+    coverImage: "",
+    coverImagePublicId: "",
     courses: [""],
   });
+
+  // Image upload states
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [logoUploadError, setLogoUploadError] = useState("");
+  const [logoUploadSuccess, setLogoUploadSuccess] = useState("");
+
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const [coverUploadError, setCoverUploadError] = useState("");
+  const [coverUploadSuccess, setCoverUploadSuccess] = useState("");
+
+  const [uploadingCourseImg, setUploadingCourseImg] = useState(false);
+  const [courseImgError, setCourseImgError] = useState("");
+
+  const resolveImageUrl = (img) => {
+    if (!img) return null;
+    if (img.startsWith("blob:") || img.startsWith("http://") || img.startsWith("https://")) return img;
+    return `${API_BASE}/${img.replace(/^\//, "")}`;
+  };
 
   // Applications state
   const [applications, setApplications] = useState([]);
@@ -126,6 +172,32 @@ function InstituteDashboard() {
   const [appsError, setAppsError] = useState(null);
   const [statusFilter, setStatusFilter] = useState("all");
   const [updatingAppId, setUpdatingAppId] = useState(null);
+
+  // Courses state
+  const [courses, setCourses] = useState([]);
+  const [loadingCourses, setLoadingCourses] = useState(true);
+  const [coursesError, setCoursesError] = useState(null);
+  const [courseStatusFilter, setCourseStatusFilter] = useState("all");
+  const [courseSearch, setCourseSearch] = useState("");
+  const [updatingCourseId, setUpdatingCourseId] = useState(null);
+
+  // Course Add/Edit modal state
+  const [courseModalOpen, setCourseModalOpen] = useState(false);
+  const [editingCourse, setEditingCourse] = useState(null);
+  const [courseForm, setCourseForm] = useState({
+    title: "",
+    description: "",
+    category: "General",
+    level: "All Levels",
+    mode: "Offline",
+    fees: "",
+    duration: "",
+    status: "published",
+    image: "",
+    imagePublicId: "",
+  });
+  const [courseFormError, setCourseFormError] = useState("");
+  const [savingCourse, setSavingCourse] = useState(false);
 
   // Sync edit form from current institute
   const resetEditForm = useCallback(() => {
@@ -138,6 +210,10 @@ function InstituteDashboard() {
         duration: institute.duration || "",
         contactPhone: institute.contactPhone || "",
         image: institute.image || "",
+        logo: institute.logo || "",
+        logoPublicId: institute.logoPublicId || "",
+        coverImage: institute.coverImage || "",
+        coverImagePublicId: institute.coverImagePublicId || "",
         courses: Array.isArray(institute.courses) && institute.courses.length > 0
           ? [...institute.courses]
           : [""],
@@ -218,6 +294,432 @@ function InstituteDashboard() {
     fetchApplications();
   }, [fetchApplications]);
 
+  // Fetch institute courses
+  const fetchMyCourses = useCallback(async () => {
+    if (!token) return;
+    setLoadingCourses(true);
+    setCoursesError(null);
+    try {
+      const res = await fetch(`${API_BASE}/api/courses/my`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (res.status === 401) {
+        logout();
+        navigate("/institute/login", { replace: true });
+        return;
+      }
+
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.message || `Failed to fetch courses (${res.status})`);
+      }
+
+      const data = await res.json();
+      setCourses(Array.isArray(data.courses) ? data.courses : []);
+    } catch (err) {
+      setCoursesError(err.message || "Failed to load courses");
+    } finally {
+      setLoadingCourses(false);
+    }
+  }, [token, logout, navigate]);
+
+  useEffect(() => {
+    fetchMyCourses();
+  }, [fetchMyCourses]);
+
+  // Course Add/Edit modal handlers
+  const handleOpenAddCourse = () => {
+    setEditingCourse(null);
+    setCourseForm({
+      title: "",
+      description: "",
+      category: "General",
+      level: "All Levels",
+      mode: "Offline",
+      fees: "",
+      duration: "",
+      status: "published",
+      image: "",
+      imagePublicId: "",
+    });
+    setCourseFormError("");
+    setCourseImgError("");
+    setCourseModalOpen(true);
+  };
+
+  const handleOpenEditCourse = (course) => {
+    setEditingCourse(course);
+    setCourseForm({
+      title: course.title || "",
+      description: course.description || "",
+      category: course.category || "General",
+      level: course.level || "All Levels",
+      mode: course.mode || "Offline",
+      fees: course.fees !== undefined ? String(course.fees) : "",
+      duration: course.duration || "",
+      status: course.status || "published",
+      image: course.image || "",
+      imagePublicId: course.imagePublicId || "",
+    });
+    setCourseFormError("");
+    setCourseImgError("");
+    setCourseModalOpen(true);
+  };
+
+  // Image upload helpers and handlers
+  const validateImageFile = (file) => {
+    const validTypes = ["image/jpeg", "image/png", "image/webp"];
+    if (!validTypes.includes(file.type)) {
+      return "Invalid file format. Please upload a JPEG, PNG, or WebP image.";
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      return "File is too large. Maximum allowed size is 5 MB.";
+    }
+    return null;
+  };
+
+  const handleUploadLogoFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const error = validateImageFile(file);
+    if (error) {
+      setLogoUploadError(error);
+      return;
+    }
+
+    const localPreview = URL.createObjectURL(file);
+    setEditForm((prev) => ({ ...prev, logo: localPreview }));
+    setUploadingLogo(true);
+    setLogoUploadError("");
+    setLogoUploadSuccess("");
+
+    try {
+      const formData = new FormData();
+      formData.append("image", file);
+
+      const res = await fetch(`${API_BASE}/api/upload/institute/logo`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        body: formData,
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to upload logo");
+      }
+
+      updateInstitute(data.institute);
+      setEditForm((prev) => ({
+        ...prev,
+        logo: data.logo,
+        logoPublicId: data.logoPublicId || "",
+        image: data.institute.image || data.logo,
+      }));
+      setLogoUploadSuccess("Logo uploaded successfully!");
+      setTimeout(() => setLogoUploadSuccess(""), 3000);
+    } catch (err) {
+      setLogoUploadError(err.message || "Upload failed. Please try again.");
+    } finally {
+      setUploadingLogo(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleRemoveLogo = async () => {
+    if (!window.confirm("Are you sure you want to remove your institute logo?")) return;
+
+    setUploadingLogo(true);
+    setLogoUploadError("");
+    try {
+      const res = await fetch(`${API_BASE}/api/upload/institute/logo`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to remove logo");
+      }
+
+      updateInstitute(data.institute);
+      setEditForm((prev) => ({
+        ...prev,
+        logo: "",
+        logoPublicId: "",
+        image: data.institute.image || "",
+      }));
+      setLogoUploadSuccess("Logo removed successfully.");
+      setTimeout(() => setLogoUploadSuccess(""), 3000);
+    } catch (err) {
+      setLogoUploadError(err.message || "Failed to remove logo.");
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
+  const handleUploadCoverFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const error = validateImageFile(file);
+    if (error) {
+      setCoverUploadError(error);
+      return;
+    }
+
+    const localPreview = URL.createObjectURL(file);
+    setEditForm((prev) => ({ ...prev, coverImage: localPreview }));
+    setUploadingCover(true);
+    setCoverUploadError("");
+    setCoverUploadSuccess("");
+
+    try {
+      const formData = new FormData();
+      formData.append("image", file);
+
+      const res = await fetch(`${API_BASE}/api/upload/institute/cover`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        body: formData,
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to upload banner");
+      }
+
+      updateInstitute(data.institute);
+      setEditForm((prev) => ({
+        ...prev,
+        coverImage: data.coverImage,
+        coverImagePublicId: data.coverImagePublicId || "",
+        image: data.coverImage,
+      }));
+      setCoverUploadSuccess("Banner uploaded successfully!");
+      setTimeout(() => setCoverUploadSuccess(""), 3000);
+    } catch (err) {
+      setCoverUploadError(err.message || "Upload failed. Please try again.");
+    } finally {
+      setUploadingCover(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleRemoveCover = async () => {
+    if (!window.confirm("Are you sure you want to remove your cover banner?")) return;
+
+    setUploadingCover(true);
+    setCoverUploadError("");
+    try {
+      const res = await fetch(`${API_BASE}/api/upload/institute/cover`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to remove banner");
+      }
+
+      updateInstitute(data.institute);
+      setEditForm((prev) => ({
+        ...prev,
+        coverImage: "",
+        coverImagePublicId: "",
+        image: data.institute.image || "",
+      }));
+      setCoverUploadSuccess("Banner removed successfully.");
+      setTimeout(() => setCoverUploadSuccess(""), 3000);
+    } catch (err) {
+      setCoverUploadError(err.message || "Failed to remove banner.");
+    } finally {
+      setUploadingCover(false);
+    }
+  };
+
+  const handleCourseImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const error = validateImageFile(file);
+    if (error) {
+      setCourseImgError(error);
+      return;
+    }
+
+    const localPreview = URL.createObjectURL(file);
+    setCourseForm((prev) => ({ ...prev, image: localPreview }));
+    setUploadingCourseImg(true);
+    setCourseImgError("");
+
+    try {
+      const formData = new FormData();
+      formData.append("image", file);
+
+      const res = await fetch(`${API_BASE}/api/upload/course-image`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        body: formData,
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to upload course image");
+      }
+
+      setCourseForm((prev) => ({
+        ...prev,
+        image: data.imageUrl,
+        imagePublicId: data.imagePublicId || "",
+      }));
+    } catch (err) {
+      setCourseImgError(err.message || "Failed to upload course image.");
+    } finally {
+      setUploadingCourseImg(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleRemoveCourseImage = () => {
+    setCourseForm((prev) => ({ ...prev, image: "", imagePublicId: "" }));
+  };
+
+  const handleCourseFormChange = (e) => {
+    const { name, value } = e.target;
+    setCourseForm((prev) => ({ ...prev, [name]: value }));
+    setCourseFormError("");
+  };
+
+  const handleSaveCourse = async (e) => {
+    e.preventDefault();
+    if (!courseForm.title.trim()) {
+      setCourseFormError("Course title is required");
+      return;
+    }
+
+    const parsedFees = Number(courseForm.fees);
+    if (isNaN(parsedFees) || parsedFees < 0) {
+      setCourseFormError("Tuition fees must be a valid non-negative number");
+      return;
+    }
+
+    setSavingCourse(true);
+    setCourseFormError("");
+
+    try {
+      const url = editingCourse
+        ? `${API_BASE}/api/courses/${editingCourse._id}`
+        : `${API_BASE}/api/courses`;
+      const method = editingCourse ? "PUT" : "POST";
+
+      const res = await fetch(url, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          title: courseForm.title.trim(),
+          description: courseForm.description.trim(),
+          category: courseForm.category,
+          level: courseForm.level,
+          mode: courseForm.mode,
+          fees: parsedFees,
+          duration: courseForm.duration.trim() || "Flexible",
+          status: courseForm.status,
+          image: courseForm.image || "",
+          imagePublicId: courseForm.imagePublicId || "",
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        throw new Error(data.message || `Failed to save course (${res.status})`);
+      }
+
+      setCourseModalOpen(false);
+      fetchMyCourses();
+    } catch (err) {
+      setCourseFormError(err.message || "Failed to save course. Please try again.");
+    } finally {
+      setSavingCourse(false);
+    }
+  };
+
+  const handleToggleCourseStatus = async (course) => {
+    const newStatus = course.status === "published" ? "draft" : "published";
+    setUpdatingCourseId(course._id);
+
+    try {
+      const res = await fetch(`${API_BASE}/api/courses/${course._id}/status`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status: newStatus }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.message || "Failed to update course status");
+        return;
+      }
+
+      setCourses((prev) =>
+        prev.map((c) => (c._id === course._id ? { ...c, status: newStatus } : c))
+      );
+    } catch (err) {
+      alert("Failed to update course status. Please try again.");
+    } finally {
+      setUpdatingCourseId(null);
+    }
+  };
+
+  const handleDeleteCourse = async (course) => {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete "${course.title}"? This action cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    setUpdatingCourseId(course._id);
+    try {
+      const res = await fetch(`${API_BASE}/api/courses/${course._id}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.message || "Failed to delete course");
+        return;
+      }
+
+      setCourses((prev) => prev.filter((c) => c._id !== course._id));
+    } catch (err) {
+      alert("Failed to delete course. Please try again.");
+    } finally {
+      setUpdatingCourseId(null);
+    }
+  };
+
   useEffect(() => {
     resetEditForm();
   }, [resetEditForm]);
@@ -286,6 +788,10 @@ function InstituteDashboard() {
       duration: editForm.duration.trim(),
       contactPhone: editForm.contactPhone.trim(),
       image: editForm.image.trim(),
+      logo: editForm.logo ? editForm.logo.trim() : "",
+      logoPublicId: editForm.logoPublicId ? editForm.logoPublicId.trim() : "",
+      coverImage: editForm.coverImage ? editForm.coverImage.trim() : "",
+      coverImagePublicId: editForm.coverImagePublicId ? editForm.coverImagePublicId.trim() : "",
       courses: sanitisedCourses,
     };
 
@@ -375,6 +881,24 @@ function InstituteDashboard() {
   const acceptedCount = applications.filter((a) => a.status === "accepted").length;
   const rejectedCount = applications.filter((a) => a.status === "rejected").length;
 
+  // Filtered courses & counts
+  const publishedCoursesCount = courses.filter((c) => c.status === "published").length;
+  const draftCoursesCount = courses.filter((c) => c.status === "draft").length;
+
+  const filteredCourses = courses.filter((c) => {
+    if (courseStatusFilter !== "all" && c.status !== courseStatusFilter) {
+      return false;
+    }
+    if (courseSearch.trim()) {
+      const q = courseSearch.toLowerCase();
+      const titleMatch = (c.title || "").toLowerCase().includes(q);
+      const categoryMatch = (c.category || "").toLowerCase().includes(q);
+      const descMatch = (c.description || "").toLowerCase().includes(q);
+      return titleMatch || categoryMatch || descMatch;
+    }
+    return true;
+  });
+
   return (
     <div className="id-shell">
       {/* ── Navbar ── */}
@@ -429,11 +953,21 @@ function InstituteDashboard() {
 
         {/* ── Hero Profile Card ── */}
         <div className="id-hero-card">
+          {institute?.coverImage && (
+            <div style={{ width: "100%", height: "140px", borderRadius: "8px", overflow: "hidden", marginBottom: "1.25rem" }}>
+              <img
+                src={resolveImageUrl(institute.coverImage)}
+                alt={`${institute?.name || "Institute"} Banner`}
+                style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                onError={(e) => { e.currentTarget.parentElement.style.display = "none"; }}
+              />
+            </div>
+          )}
           <div className="id-hero-main">
             <div className="id-hero-avatar">
-              {institute?.image ? (
+              {institute?.logo || institute?.image ? (
                 <img
-                  src={institute.image}
+                  src={resolveImageUrl(institute?.logo || institute?.image)}
                   alt={institute?.name || "Institute"}
                   onError={(e) => { e.currentTarget.style.display = "none"; }}
                 />
@@ -495,8 +1029,14 @@ function InstituteDashboard() {
 
           <div className="id-card">
             <p className="id-card-label">Programs Offered</p>
-            <p className="id-card-value">{institute?.courses?.length || 0}</p>
-            <p className="id-card-sub">Active training tracks</p>
+            <p className="id-card-value">
+              {courses.length > 0 ? courses.length : (institute?.courses?.length || 0)}
+            </p>
+            <p className="id-card-sub">
+              {courses.length > 0
+                ? `${publishedCoursesCount} published, ${draftCoursesCount} drafts`
+                : "Active training tracks"}
+            </p>
           </div>
 
           <div className="id-card">
@@ -627,7 +1167,30 @@ function InstituteDashboard() {
                     <div className="id-app-grid">
                       <div className="id-app-field">
                         Applied Course:
-                        <strong>{app.course || "General Admission"}</strong>
+                        <strong>
+                          {app.courseId?.title ? (
+                            app.courseId._id ? (
+                              <Link
+                                to={`/courses/${app.courseId._id}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                style={{ color: "inherit", textDecoration: "underline" }}
+                                title="Open course details in new tab"
+                              >
+                                {app.courseId.title} ↗
+                              </Link>
+                            ) : (
+                              app.courseId.title
+                            )
+                          ) : (
+                            app.course || "General Admission"
+                          )}
+                        </strong>
+                        {app.courseId?.mode && (
+                          <span style={{ fontSize: "0.75rem", color: "#64748b", marginLeft: "0.4rem" }}>
+                            ({app.courseId.mode} • {app.courseId.level || "All Levels"})
+                          </span>
+                        )}
                       </div>
                       <div className="id-app-field">
                         Highest Qualification:
@@ -652,6 +1215,12 @@ function InstituteDashboard() {
                     {app.decisionNotes && (
                       <div style={{ fontSize: "0.825rem", color: "#475569", background: "#f8fafc", padding: "0.5rem 0.75rem", borderRadius: "6px" }}>
                         <strong>Institute Note on File:</strong> {app.decisionNotes} {app.decisionDate && `(${formatDate(app.decisionDate)})`}
+                      </div>
+                    )}
+
+                    {app.overrideReason && (
+                      <div style={{ fontSize: "0.825rem", color: "#0369a1", background: "#e0f2fe", padding: "0.5rem 0.75rem", borderRadius: "6px" }}>
+                        <strong>Administrative Status Override:</strong> {app.overrideReason}
                       </div>
                     )}
 
@@ -687,26 +1256,253 @@ function InstituteDashboard() {
           )}
         </section>
 
-        {/* ── Courses Section ── */}
-        <div className="id-section-card">
-          <div className="id-section-header">
-            <h2 className="id-section-title">Courses &amp; Training Tracks</h2>
+        {/* ── Course Management Section ── */}
+        <section className="id-section-card" aria-labelledby="courses-management-heading">
+          <div className="id-course-management-header">
+            <div>
+              <h2 id="courses-management-heading" className="id-section-title">
+                Course &amp; Program Management
+              </h2>
+              <p style={{ margin: "0.2rem 0 0", fontSize: "0.85rem", color: "#64748b" }}>
+                Create, edit, publish, and manage your institute's accredited academic and skill development programs.
+              </p>
+            </div>
+
+            <div className="id-course-controls">
+              <button
+                type="button"
+                id="add-course-btn"
+                className="id-btn-add-course"
+                onClick={handleOpenAddCourse}
+              >
+                {Icon.plus} Add New Course
+              </button>
+            </div>
           </div>
 
-          {Array.isArray(institute?.courses) && institute.courses.length > 0 ? (
-            <div className="id-courses-wrap">
-              {institute.courses.map((course, idx) => (
-                <span key={`${course}-${idx}`} className="id-course-pill">
-                  {course}
-                </span>
-              ))}
+          {/* Filter Pills & Search */}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem", marginBottom: "1.25rem", paddingBottom: "1rem", borderBottom: "1px solid #f1f5f9" }}>
+            <div className="id-filter-pills" role="tablist" aria-label="Course status filter">
+              <button
+                type="button"
+                className={`id-filter-pill ${courseStatusFilter === "all" ? "id-filter-pill--active" : ""}`}
+                onClick={() => setCourseStatusFilter("all")}
+              >
+                All Courses ({courses.length})
+              </button>
+              <button
+                type="button"
+                className={`id-filter-pill ${courseStatusFilter === "published" ? "id-filter-pill--active" : ""}`}
+                onClick={() => setCourseStatusFilter("published")}
+              >
+                Published ({publishedCoursesCount})
+              </button>
+              <button
+                type="button"
+                className={`id-filter-pill ${courseStatusFilter === "draft" ? "id-filter-pill--active" : ""}`}
+                onClick={() => setCourseStatusFilter("draft")}
+              >
+                Drafts ({draftCoursesCount})
+              </button>
+            </div>
+
+            <div style={{ position: "relative", minWidth: "14rem" }}>
+              <input
+                type="search"
+                className="inst-search"
+                style={{ padding: "0.45rem 0.85rem", fontSize: "0.85rem", width: "100%", borderRadius: "6px" }}
+                placeholder="Search courses..."
+                value={courseSearch}
+                onChange={(e) => setCourseSearch(e.target.value)}
+                aria-label="Search my courses"
+              />
+            </div>
+          </div>
+
+          {/* Loading */}
+          {loadingCourses ? (
+            <div style={{ textAlign: "center", padding: "3rem 1rem", color: "#64748b" }}>
+              <p>Loading course catalogue...</p>
+            </div>
+          ) : coursesError ? (
+            <div className="id-apps-error" role="alert">
+              <span>{coursesError}</span>
+              <button
+                type="button"
+                className="id-btn-secondary"
+                onClick={fetchMyCourses}
+              >
+                Retry
+              </button>
+            </div>
+          ) : filteredCourses.length === 0 ? (
+            <div className="id-apps-empty">
+              <p style={{ margin: "0 0 0.5rem", fontWeight: "600", color: "#1e293b" }}>
+                {courses.length === 0
+                  ? "No courses added yet."
+                  : `No courses found matching "${courseSearch || courseStatusFilter}".`}
+              </p>
+              <p style={{ margin: "0 0 1.25rem 0", fontSize: "0.85rem" }}>
+                {courses.length === 0
+                  ? "Create your first training course or program track so students can discover it on EduFind and apply for admission."
+                  : "Try clearing search keywords or switching filters."}
+              </p>
+              {courses.length === 0 ? (
+                <button
+                  type="button"
+                  className="id-btn-add-course"
+                  onClick={handleOpenAddCourse}
+                >
+                  {Icon.plus} Create Your First Course
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="id-btn-secondary"
+                  onClick={() => {
+                    setCourseStatusFilter("all");
+                    setCourseSearch("");
+                  }}
+                >
+                  Clear Filters
+                </button>
+              )}
             </div>
           ) : (
-            <p style={{ color: "#64748b", margin: 0 }}>
-              No courses listed yet. Click <strong>Edit Profile</strong> to add your offerings.
-            </p>
+            <div className="id-courses-grid">
+              {filteredCourses.map((c) => {
+                const isUpdating = updatingCourseId === c._id;
+                const isPublished = c.status === "published";
+
+                return (
+                  <article key={c._id} className="id-course-card">
+                    {c.image && (
+                      <div style={{ width: "100%", height: "130px", borderRadius: "8px", overflow: "hidden", marginBottom: "0.75rem" }}>
+                        <img
+                          src={resolveImageUrl(c.image)}
+                          alt={c.title}
+                          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                          onError={(e) => { e.currentTarget.parentElement.style.display = "none"; }}
+                        />
+                      </div>
+                    )}
+                    <div className="id-course-card-top">
+                      <div>
+                        <h3 className="id-course-title">
+                          {isPublished ? (
+                            <Link to={`/courses/${c._id}`} target="_blank" rel="noreferrer" title="View live public course page">
+                              {c.title}
+                            </Link>
+                          ) : (
+                            c.title
+                          )}
+                        </h3>
+                      </div>
+
+                      <span className={`id-course-badge id-course-badge--${c.status || "draft"}`}>
+                        {c.status === "published" && "✓ Published"}
+                        {c.status === "draft" && "Draft"}
+                        {c.status === "pending" && "Pending Review"}
+                        {c.status === "rejected" && "Rejected"}
+                      </span>
+                    </div>
+
+                    <div className="id-course-tags">
+                      <span className="id-course-tag id-course-tag--category">
+                        {c.category || "General"}
+                      </span>
+                      <span className="id-course-tag id-course-tag--level">
+                        {c.level || "All Levels"}
+                      </span>
+                      <span className="id-course-tag id-course-tag--mode">
+                        {c.mode || "Offline"} Mode
+                      </span>
+                    </div>
+
+                    {c.description && (
+                      <p className="id-course-desc">{c.description}</p>
+                    )}
+
+                    <div className="id-course-specs">
+                      <div className="id-course-spec-item">
+                        <span>Tuition:</span>
+                        <strong>{formatFees(c.fees)}</strong>
+                      </div>
+                      <div className="id-course-spec-item">
+                        <span>Duration:</span>
+                        <strong>{c.duration || "Flexible"}</strong>
+                      </div>
+                    </div>
+
+                    <div className="id-course-actions">
+                      <button
+                        type="button"
+                        className="id-btn-edit-course"
+                        onClick={() => handleOpenEditCourse(c)}
+                        disabled={isUpdating}
+                        title="Edit course specifications"
+                      >
+                        {Icon.edit} Edit
+                      </button>
+
+                      <button
+                        type="button"
+                        className={`id-btn-toggle-status ${
+                          isPublished
+                            ? "id-btn-toggle-status--unpublish"
+                            : "id-btn-toggle-status--publish"
+                        }`}
+                        onClick={() => handleToggleCourseStatus(c)}
+                        disabled={isUpdating}
+                        title={isPublished ? "Move course to draft" : "Publish course publicly"}
+                      >
+                        {isPublished ? "Move to Draft" : "Publish Course"}
+                      </button>
+
+                      {isPublished && (
+                        <Link
+                          to={`/courses/${c._id}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="id-btn-view-live"
+                          title="Preview public course details"
+                        >
+                          Public Page {Icon.external}
+                        </Link>
+                      )}
+
+                      <button
+                        type="button"
+                        className="id-btn-delete-course"
+                        onClick={() => handleDeleteCourse(c)}
+                        disabled={isUpdating}
+                        title="Delete this course permanently"
+                      >
+                        {Icon.trash} Delete
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
           )}
-        </div>
+
+          {/* Fallback tags if institute has legacy courses string array */}
+          {Array.isArray(institute?.courses) && institute.courses.length > 0 && (
+            <div style={{ marginTop: "1.75rem", paddingTop: "1.25rem", borderTop: "1px dashed #cbd5e1" }}>
+              <span style={{ fontSize: "0.8rem", fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                Registered Offering Tags (From Institute Profile):
+              </span>
+              <div className="id-courses-wrap" style={{ marginTop: "0.5rem" }}>
+                {institute.courses.map((tag, idx) => (
+                  <span key={`${tag}-${idx}`} className="id-course-pill">
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
       </main>
 
       {/* ── Edit Profile Modal ── */}
@@ -814,16 +1610,111 @@ function InstituteDashboard() {
                     </div>
                   </div>
 
-                  <div className="id-form-field">
-                    <label htmlFor="edit-img">Image URL</label>
-                    <input
-                      id="edit-img"
-                      name="image"
-                      type="text"
-                      placeholder="https://example.com/logo.jpg"
-                      value={editForm.image}
-                      onChange={handleEditChange}
-                    />
+                  {/* Media Uploads: Logo & Cover Banner */}
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1rem" }}>
+                    {/* Institute Logo Upload */}
+                    <div className="id-upload-card">
+                      <h4 className="id-upload-card-title">Institute Logo</h4>
+                      <p className="id-upload-card-desc">
+                        Official logo displayed across institute cards, search results, and your profile.
+                      </p>
+
+                      <div className="id-upload-body">
+                        <div className="id-upload-logo-preview">
+                          {editForm.logo || editForm.image ? (
+                            <img
+                              src={resolveImageUrl(editForm.logo || editForm.image)}
+                              alt="Institute Logo"
+                              onError={(e) => { e.currentTarget.style.display = "none"; }}
+                            />
+                          ) : (
+                            initials
+                          )}
+                        </div>
+
+                        <div style={{ flex: 1 }}>
+                          <div className="id-upload-btn-group">
+                            <label className="id-upload-btn-primary" style={{ cursor: uploadingLogo ? "not-allowed" : "pointer" }}>
+                              <input
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                onChange={handleUploadLogoFile}
+                                disabled={uploadingLogo}
+                                style={{ display: "none" }}
+                              />
+                              {uploadingLogo ? "Uploading..." : "Upload Logo"}
+                            </label>
+
+                            {(editForm.logo || editForm.image) && (
+                              <button
+                                type="button"
+                                className="id-upload-btn-danger"
+                                onClick={handleRemoveLogo}
+                                disabled={uploadingLogo}
+                              >
+                                Remove
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="id-upload-hint">JPEG, PNG, WebP up to 5MB (Square 1:1 recommended)</div>
+                          {logoUploadError && <div className="id-upload-msg-error">{logoUploadError}</div>}
+                          {logoUploadSuccess && <div className="id-upload-msg-success">{logoUploadSuccess}</div>}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Institute Cover Banner Upload */}
+                    <div className="id-upload-card">
+                      <h4 className="id-upload-card-title">Cover Banner Image</h4>
+                      <p className="id-upload-card-desc">
+                        Wide banner displayed at the top of your public institute detail page.
+                      </p>
+
+                      <div className="id-upload-body">
+                        <div className="id-upload-cover-preview">
+                          {editForm.coverImage ? (
+                            <img
+                              src={resolveImageUrl(editForm.coverImage)}
+                              alt="Cover Banner"
+                              onError={(e) => { e.currentTarget.style.display = "none"; }}
+                            />
+                          ) : (
+                            <span>No banner set</span>
+                          )}
+                        </div>
+
+                        <div style={{ flex: 1 }}>
+                          <div className="id-upload-btn-group">
+                            <label className="id-upload-btn-primary" style={{ cursor: uploadingCover ? "not-allowed" : "pointer" }}>
+                              <input
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                onChange={handleUploadCoverFile}
+                                disabled={uploadingCover}
+                                style={{ display: "none" }}
+                              />
+                              {uploadingCover ? "Uploading..." : "Upload Banner"}
+                            </label>
+
+                            {editForm.coverImage && (
+                              <button
+                                type="button"
+                                className="id-upload-btn-danger"
+                                onClick={handleRemoveCover}
+                                disabled={uploadingCover}
+                              >
+                                Remove
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="id-upload-hint">JPEG, PNG, WebP up to 5MB (Wide landscape banner)</div>
+                          {coverUploadError && <div className="id-upload-msg-error">{coverUploadError}</div>}
+                          {coverUploadSuccess && <div className="id-upload-msg-success">{coverUploadSuccess}</div>}
+                        </div>
+                      </div>
+                    </div>
                   </div>
 
                   {/* Course list */}
@@ -873,6 +1764,256 @@ function InstituteDashboard() {
                 </button>
                 <button type="submit" className="id-btn-primary">
                   Save Changes
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Course Add / Edit Modal */}
+      {courseModalOpen && (
+        <div
+          className="id-modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !savingCourse) {
+              setCourseModalOpen(false);
+            }
+          }}
+        >
+          <div
+            className="id-modal id-modal-course"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="course-modal-title"
+          >
+            <div className="id-modal-header">
+              <div>
+                <h3 id="course-modal-title" className="id-modal-title">
+                  {editingCourse ? "Edit Course" : "Add New Course"}
+                </h3>
+                <p className="id-modal-subtitle">
+                  {editingCourse
+                    ? "Update the details and configuration for this program."
+                    : "Fill in the details to publish or draft a new course for students."}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="id-modal-close"
+                onClick={() => !savingCourse && setCourseModalOpen(false)}
+                aria-label="Close modal"
+              >
+                &times;
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveCourse}>
+              <div className="id-modal-body">
+                {courseFormError && (
+                  <div className="id-alert id-alert-error" role="alert">
+                    {courseFormError}
+                  </div>
+                )}
+
+                <div className="id-form-grid">
+                  <div className="id-form-field">
+                    <label htmlFor="course-title">Course Title *</label>
+                    <input
+                      id="course-title"
+                      name="title"
+                      type="text"
+                      placeholder="e.g. B.Tech Computer Science & Engineering"
+                      value={courseForm.title}
+                      onChange={handleCourseFormChange}
+                      required
+                      disabled={savingCourse}
+                    />
+                  </div>
+
+                  <div className="id-form-field">
+                    <label htmlFor="course-desc">Course Description *</label>
+                    <textarea
+                      id="course-desc"
+                      name="description"
+                      rows={3}
+                      placeholder="Provide an overview of curriculum, learning outcomes, or eligibility..."
+                      value={courseForm.description}
+                      onChange={handleCourseFormChange}
+                      required
+                      disabled={savingCourse}
+                    />
+                  </div>
+
+                  <div className="id-form-grid id-form-grid-3">
+                    <div className="id-form-field">
+                      <label htmlFor="course-category">Category *</label>
+                      <select
+                        id="course-category"
+                        name="category"
+                        value={courseForm.category}
+                        onChange={handleCourseFormChange}
+                        disabled={savingCourse}
+                      >
+                        {COURSE_CATEGORIES.map((cat) => (
+                          <option key={cat} value={cat}>
+                            {cat}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="id-form-field">
+                      <label htmlFor="course-level">Level *</label>
+                      <select
+                        id="course-level"
+                        name="level"
+                        value={courseForm.level}
+                        onChange={handleCourseFormChange}
+                        disabled={savingCourse}
+                      >
+                        {COURSE_LEVELS.map((lvl) => (
+                          <option key={lvl} value={lvl}>
+                            {lvl}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="id-form-field">
+                      <label htmlFor="course-mode">Mode of Study *</label>
+                      <select
+                        id="course-mode"
+                        name="mode"
+                        value={courseForm.mode}
+                        onChange={handleCourseFormChange}
+                        disabled={savingCourse}
+                      >
+                        {COURSE_MODES.map((mode) => (
+                          <option key={mode} value={mode}>
+                            {mode}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="id-form-grid id-form-grid-3">
+                    <div className="id-form-field">
+                      <label htmlFor="course-duration">Duration *</label>
+                      <input
+                        id="course-duration"
+                        name="duration"
+                        type="text"
+                        placeholder="e.g. 4 Years or 6 Months"
+                        value={courseForm.duration}
+                        onChange={handleCourseFormChange}
+                        required
+                        disabled={savingCourse}
+                      />
+                    </div>
+
+                    <div className="id-form-field">
+                      <label htmlFor="course-fees">Tuition Fees (INR) *</label>
+                      <input
+                        id="course-fees"
+                        name="fees"
+                        type="number"
+                        min="0"
+                        step="100"
+                        placeholder="e.g. 85000"
+                        value={courseForm.fees}
+                        onChange={handleCourseFormChange}
+                        required
+                        disabled={savingCourse}
+                      />
+                    </div>
+
+                    <div className="id-form-field">
+                      <label htmlFor="course-status">Initial Status</label>
+                      <select
+                        id="course-status"
+                        name="status"
+                        value={courseForm.status}
+                        onChange={handleCourseFormChange}
+                        disabled={savingCourse}
+                      >
+                        <option value="published">Published (Visible to students)</option>
+                        <option value="draft">Draft (Private)</option>
+                      </select>
+                    </div>
+
+                    {/* Course Thumbnail Image Upload */}
+                    <div className="id-form-field" style={{ gridColumn: "1 / -1", marginTop: "0.25rem" }}>
+                      <label>Course Thumbnail / Cover Image</label>
+                      <div className="id-upload-card" style={{ marginTop: "0.35rem" }}>
+                        <div className="id-upload-body">
+                          <div className="id-upload-course-preview">
+                            {courseForm.image ? (
+                              <img
+                                src={resolveImageUrl(courseForm.image)}
+                                alt="Course preview"
+                                onError={(e) => { e.currentTarget.style.display = "none"; }}
+                              />
+                            ) : (
+                              <span>No image uploaded</span>
+                            )}
+                          </div>
+
+                          <div style={{ flex: 1 }}>
+                            <div className="id-upload-btn-group">
+                              <label className="id-upload-btn-primary" style={{ cursor: uploadingCourseImg ? "not-allowed" : "pointer" }}>
+                                <input
+                                  type="file"
+                                  accept="image/jpeg,image/png,image/webp"
+                                  onChange={handleCourseImageUpload}
+                                  disabled={uploadingCourseImg || savingCourse}
+                                  style={{ display: "none" }}
+                                />
+                                {uploadingCourseImg ? "Uploading..." : courseForm.image ? "Change Image" : "Upload Image"}
+                              </label>
+
+                              {courseForm.image && (
+                                <button
+                                  type="button"
+                                  className="id-upload-btn-danger"
+                                  onClick={handleRemoveCourseImage}
+                                  disabled={uploadingCourseImg || savingCourse}
+                                >
+                                  Remove
+                                </button>
+                              )}
+                            </div>
+
+                            <div className="id-upload-hint">Supported: JPEG, PNG, WebP (Max 5 MB)</div>
+                            {courseImgError && <div className="id-upload-msg-error">{courseImgError}</div>}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="id-modal-footer">
+                <button
+                  type="button"
+                  className="id-btn-secondary"
+                  onClick={() => setCourseModalOpen(false)}
+                  disabled={savingCourse}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="id-btn-primary"
+                  disabled={savingCourse}
+                >
+                  {savingCourse
+                    ? "Saving..."
+                    : editingCourse
+                    ? "Update Course"
+                    : "Create Course"}
                 </button>
               </div>
             </form>

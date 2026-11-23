@@ -1,6 +1,8 @@
 import { ADMIN_TOKEN_KEY, ADMIN_DATA_KEY } from "../context/AdminAuthContext";
 
-const API_BASE = "http://localhost:5000/api/admin";
+const RAW_API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const CLEAN_BASE = RAW_API_URL.replace(/\/api\/?$/, "").replace(/\/$/, "");
+const API_BASE = `${CLEAN_BASE}/api/admin`;
 
 export async function adminFetch(endpoint, options = {}) {
   const token = localStorage.getItem(ADMIN_TOKEN_KEY);
@@ -14,7 +16,8 @@ export async function adminFetch(endpoint, options = {}) {
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const url = endpoint.startsWith("http") ? endpoint : `${API_BASE}${endpoint}`;
+  const normalizedEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
+  const url = endpoint.startsWith("http") ? endpoint : `${API_BASE}${normalizedEndpoint}`;
 
   const response = await fetch(url, {
     ...options,

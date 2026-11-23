@@ -67,8 +67,8 @@ export default function ApplicationMonitoring() {
 
     setSubmittingOverride(true);
     try {
-      const res = await adminFetch(`/applications/${app._id}/status`, {
-        method: "PUT",
+      const res = await adminFetch(`/applications/${app._id}/override`, {
+        method: "PATCH",
         body: JSON.stringify({
           status: targetStatus,
           reason: overrideReason.trim(),
@@ -197,8 +197,13 @@ export default function ApplicationMonitoring() {
                     </td>
                     <td>
                       <span style={{ fontWeight: 600, color: "#1e293b" }}>
-                        {app.courseName || "General Admission"}
+                        {app.courseId?.title || app.course || app.courseName || "General Admission"}
                       </span>
+                      {app.courseId?.mode && (
+                        <div style={{ fontSize: "0.72rem", color: "#64748b" }}>
+                          {app.courseId.mode} • {app.courseId.level || "All Levels"}
+                        </div>
+                      )}
                     </td>
                     <td>
                       {getStatusBadge(app.status)}
@@ -322,7 +327,12 @@ export default function ApplicationMonitoring() {
                 </div>
                 <div>
                   <strong style={{ color: "#64748b", fontSize: "0.75rem", textTransform: "uppercase" }}>Course</strong>
-                  <div>{selectedApp.courseName || "General Admission"}</div>
+                  <div>{selectedApp.courseId?.title || selectedApp.course || selectedApp.courseName || "General Admission"}</div>
+                  {selectedApp.courseId?.duration && (
+                    <div style={{ fontSize: "0.75rem", color: "#64748b" }}>
+                      {selectedApp.courseId.duration} • {selectedApp.courseId.mode || "Offline"}
+                    </div>
+                  )}
                 </div>
                 <div>
                   <strong style={{ color: "#64748b", fontSize: "0.75rem", textTransform: "uppercase" }}>Submitted Date</strong>
@@ -334,11 +344,11 @@ export default function ApplicationMonitoring() {
                 </div>
               </div>
 
-              {selectedApp.remarks && (
+              {(selectedApp.statement || selectedApp.remarks) && (
                 <div style={{ marginBottom: "1rem", padding: "0.75rem 1rem", backgroundColor: "#f8fafc", borderRadius: "0.5rem" }}>
-                  <strong style={{ color: "#475569", fontSize: "0.8rem" }}>Student Remarks:</strong>
+                  <strong style={{ color: "#475569", fontSize: "0.8rem" }}>Applicant Statement:</strong>
                   <p style={{ margin: "0.25rem 0 0", color: "#334155", fontSize: "0.875rem" }}>
-                    {selectedApp.remarks}
+                    {selectedApp.statement || selectedApp.remarks}
                   </p>
                 </div>
               )}

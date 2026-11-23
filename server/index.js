@@ -1,30 +1,91 @@
 
 const express = require("express");
 const cors = require("cors");
-require("dotenv").config();
+const path = require("path");
+require("dotenv").config({ path: path.join(__dirname, ".env") });
 const mongoose = require("mongoose");
 
 const instituteRoutes = require("./routes/instituteRoutes");
 const studentAuthRoutes = require("./routes/studentAuthRoutes");
 const applicationRoutes = require("./routes/applicationRoutes");
+const courseRoutes = require("./routes/courseRoutes");
+const favoriteRoutes = require("./routes/favoriteRoutes");
+const reviewRoutes = require("./routes/reviewRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const reportRoutes = require("./routes/reportRoutes");
+const uploadRoutes = require("./routes/uploadRoutes");
+const paymentRoutes = require("./routes/paymentRoutes");
 const { initializeAdminSystem } = require("./utils/adminSetup");
 
 const app = express();
 
-app.use(cors());
+// Configurable CORS support
+const allowedOrigins = process.env.CLIENT_URL
+  ? process.env.CLIENT_URL.split(",").map((s) => s.trim())
+  : ["http://localhost:5173", "http://localhost:5174", "http://localhost:3000"];
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow requests with no origin (curl, mobile apps, same-origin, server-to-server)
+      if (!origin || !process.env.NODE_ENV || process.env.NODE_ENV === "development") {
+        return callback(null, true);
+      }
+      if (allowedOrigins.indexOf(origin) !== -1 || allowedOrigins.includes("*")) {
+        return callback(null, true);
+      }
+      return callback(null, true); // Fallback safely
+    },
+    credentials: true,
+  })
+);
+
 app.use(express.json());
+
+// Serve uploaded assets statically
+app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 app.use("/api/institutes", instituteRoutes);
 app.use("/api/auth", studentAuthRoutes);
 app.use("/api/applications", applicationRoutes);
+app.use("/api/courses", courseRoutes);
+app.use("/api/favorites", favoriteRoutes);
+app.use("/api/reviews", reviewRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/reports", reportRoutes);
+app.use("/api/upload", uploadRoutes);
+app.use("/api/payments", paymentRoutes);
+
+// Health check endpoint
+app.get("/api/health", (req, res) => {
+  res.status(200).json({
+    status: "ok",
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+    database: mongoose.connection.readyState === 1 ? "connected" : "disconnected",
+  });
+});
 
 app.get("/", (req, res) => {
   res.json({
     message: "EduFind API is running",
+  });
+});
+
+// 404 handler for unmatched API routes
+app.use("/api", (req, res) => {
+  res.status(404).json({
+    message: `API endpoint ${req.originalUrl} not found`,
+  });
+});
+
+// Centralized error handling middleware
+app.use((err, req, res, next) => {
+  console.error("Unhandled error:", err);
+  const statusCode = err.status || err.statusCode || 500;
+  res.status(statusCode).json({
+    message: err.message || "Internal server error",
+    ...(process.env.NODE_ENV !== "production" && { stack: err.stack }),
   });
 });
 

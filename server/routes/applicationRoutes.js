@@ -5,6 +5,7 @@ const {
   applyToInstitute,
   getMyApplications,
   checkApplicationStatus,
+  checkCourseApplicationStatus,
   getInstituteApplications,
   updateApplicationStatus,
 } = require("../controllers/applicationController");
@@ -14,6 +15,7 @@ const { verifyToken, requireRole } = require("../middleware/authMiddleware");
 router.post("/", verifyToken, requireRole("student"), applyToInstitute);
 router.get("/my", verifyToken, requireRole("student"), getMyApplications);
 router.get("/check/:instituteId", verifyToken, requireRole("student"), checkApplicationStatus);
+router.get("/check-course/:courseId", verifyToken, requireRole("student"), checkCourseApplicationStatus);
 
 // Institute routes
 router.get("/institute", verifyToken, requireRole("institute"), getInstituteApplications);

@@ -60,9 +60,10 @@ export default function CourseModeration() {
     setSubmitting(true);
     try {
       const res = await adminFetch(`/courses/${course._id}/status`, {
-        method: "PUT",
+        method: "PATCH",
         body: JSON.stringify({
           status: action,
+          rejectionNotes: rejectionReason.trim() || undefined,
           rejectionReason: rejectionReason.trim() || undefined,
         }),
       });

@@ -7,6 +7,11 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import ExploreInstitutes from "./pages/ExploreInstitutes";
 import InstituteDetail from "./pages/InstituteDetail";
+import CompareInstitutes from "./pages/CompareInstitutes";
+import Courses from "./pages/Courses";
+import CourseDetail from "./pages/CourseDetail";
+import Favorites from "./pages/Favorites";
+import NotFound from "./pages/NotFound";
 import InstituteLogin from "./pages/institute/InstituteLogin";
 import InstituteRegister from "./pages/institute/InstituteRegister";
 import InstituteDashboard from "./pages/institute/InstituteDashboard";
@@ -35,6 +40,10 @@ function App() {
         <Route path="/" element={<Home />} />
         <Route path="/institutes" element={<ExploreInstitutes />} />
         <Route path="/institutes/:id" element={<InstituteDetail />} />
+        <Route path="/compare" element={<CompareInstitutes />} />
+        <Route path="/courses" element={<Courses />} />
+        <Route path="/courses/:id" element={<CourseDetail />} />
+        <Route path="/favorites" element={<Favorites />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
       </Route>
@@ -59,22 +68,26 @@ function App() {
       <Route path="/admin/login" element={<AdminLogin />} />
 
       {/* Protected Admin Control Center */}
-      <Route element={<ProtectedRoute requiredRole="admin" />}>
+      <Route path="/admin" element={<ProtectedRoute requiredRole="admin" />}>
         <Route element={<AdminLayout />}>
           <Route index element={<Navigate to="/admin/dashboard" replace />} />
-          <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
-          <Route path="/admin/dashboard" element={<AdminDashboard />} />
-          <Route path="/admin/users" element={<UserManagement />} />
-          <Route path="/admin/institutes" element={<InstituteManagement />} />
-          <Route path="/admin/courses" element={<CourseModeration />} />
-          <Route path="/admin/applications" element={<ApplicationMonitoring />} />
-          <Route path="/admin/moderation" element={<ContentModeration />} />
-          <Route path="/admin/featured-institutes" element={<FeaturedInstitutes />} />
-          <Route path="/admin/transactions" element={<TransactionMonitoring />} />
-          <Route path="/admin/analytics" element={<ReportsAnalytics />} />
-          <Route path="/admin/settings" element={<PlatformSettings />} />
-          <Route path="/admin/audit-logs" element={<AuditLogs />} />
+          <Route path="dashboard" element={<AdminDashboard />} />
+          <Route path="users" element={<UserManagement />} />
+          <Route path="institutes" element={<InstituteManagement />} />
+          <Route path="courses" element={<CourseModeration />} />
+          <Route path="applications" element={<ApplicationMonitoring />} />
+          <Route path="moderation" element={<ContentModeration />} />
+          <Route path="featured-institutes" element={<FeaturedInstitutes />} />
+          <Route path="transactions" element={<TransactionMonitoring />} />
+          <Route path="analytics" element={<ReportsAnalytics />} />
+          <Route path="settings" element={<PlatformSettings />} />
+          <Route path="audit-logs" element={<AuditLogs />} />
         </Route>
+      </Route>
+
+      {/* Global 404 Fallback Route */}
+      <Route element={<PublicLayout />}>
+        <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
   );

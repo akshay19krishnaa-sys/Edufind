@@ -38,6 +38,7 @@ const instituteSchema = new mongoose.Schema(
       required: true,
       trim: true,
       lowercase: true,
+      unique: true,
     },
     contactPhone: {
       type: String,
@@ -45,6 +46,22 @@ const instituteSchema = new mongoose.Schema(
       trim: true,
     },
     image: {
+      type: String,
+      default: "",
+    },
+    logo: {
+      type: String,
+      default: "",
+    },
+    logoPublicId: {
+      type: String,
+      default: "",
+    },
+    coverImage: {
+      type: String,
+      default: "",
+    },
+    coverImagePublicId: {
       type: String,
       default: "",
     },
@@ -91,6 +108,17 @@ const instituteSchema = new mongoose.Schema(
     },
     featuredUntil: {
       type: Date,
+    },
+    rating: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 5,
+    },
+    reviewCount: {
+      type: Number,
+      default: 0,
+      min: 0,
     },
   },
   { timestamps: true }

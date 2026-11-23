@@ -688,3 +688,307 @@
   margin: 0 auto 0.75rem;
   color: #94a3b8;
 }
+/* ============================================================
+   EduFind — Admin Dashboard Premium UI Enhancements
+   ============================================================ */
+
+/* ── Metric cards ── */
+.admin-card {
+  transition:
+    transform var(--transition-base),
+    box-shadow var(--transition-base),
+    border-color var(--transition-base) !important;
+  overflow: hidden;
+  position: relative;
+}
+
+.admin-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  opacity: 0;
+  transition: opacity var(--transition-base);
+}
+
+.admin-card:hover {
+  transform: translateY(-3px) !important;
+  box-shadow: var(--shadow-card-hover) !important;
+  border-color: rgba(8, 109, 125, 0.18) !important;
+}
+
+.admin-card:hover::before {
+  opacity: 1;
+}
+
+.admin-card:nth-child(1)::before { background: linear-gradient(90deg, #173B5E, #1a4a7a); }
+.admin-card:nth-child(2)::before { background: linear-gradient(90deg, #168A8B, #1aa8a9); }
+.admin-card:nth-child(3)::before { background: linear-gradient(90deg, #f4c95d, #e8b83c); }
+.admin-card:nth-child(4)::before { background: linear-gradient(90deg, #7c3aed, #9f67fa); }
+
+/* ── Animated card value ── */
+.admin-card-value {
+  transition: transform var(--transition-spring) !important;
+  display: inline-block;
+}
+
+.admin-card:hover .admin-card-value {
+  transform: scale(1.06) !important;
+}
+
+/* ── Admin nav items ── */
+.admin-nav-item {
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast),
+    transform var(--transition-fast),
+    box-shadow var(--transition-fast) !important;
+  position: relative;
+  overflow: hidden;
+}
+
+.admin-nav-item::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 0;
+  background: var(--color-secondary);
+  border-radius: 999px;
+  transition: height var(--transition-fast);
+}
+
+.admin-nav-item:hover {
+  background-color: rgba(8, 109, 125, 0.07) !important;
+  color: #0f172a !important;
+  transform: translateX(3px) !important;
+}
+
+.admin-nav-item:hover::before {
+  height: 60%;
+}
+
+.admin-nav-item--active {
+  background: linear-gradient(90deg, rgba(8, 109, 125, 0.95) 0%, rgba(8, 109, 125, 0.85) 100%) !important;
+}
+
+.admin-nav-item--active::before {
+  height: 60%;
+  background: rgba(255,255,255,0.5);
+}
+
+/* ── Topbar enhancement ── */
+.admin-topbar {
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  box-shadow: 0 1px 12px rgba(23, 59, 94, 0.07) !important;
+}
+
+/* ── Tables ── */
+.admin-table tr {
+  transition: background var(--transition-fast) !important;
+}
+
+.admin-table tr:hover td {
+  background: rgba(8, 109, 125, 0.03) !important;
+}
+
+/* ── Action buttons ── */
+.admin-btn {
+  transition:
+    transform var(--transition-spring),
+    box-shadow var(--transition-base),
+    background var(--transition-fast) !important;
+}
+
+.admin-btn:hover {
+  transform: translateY(-2px) !important;
+}
+
+.admin-btn:active {
+  transform: translateY(0) !important;
+}
+
+/* ── Sidebar ── */
+.admin-sidebar {
+  box-shadow: 4px 0 24px rgba(23, 59, 94, 0.08) !important;
+}
+
+/* ── Content entrance ── */
+.admin-content > * {
+  animation: fadeInUp 0.5s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.admin-metrics-grid .admin-card:nth-child(1) { animation-delay: 0.05s; }
+.admin-metrics-grid .admin-card:nth-child(2) { animation-delay: 0.1s; }
+.admin-metrics-grid .admin-card:nth-child(3) { animation-delay: 0.15s; }
+.admin-metrics-grid .admin-card:nth-child(4) { animation-delay: 0.2s; }
+
+/* ── Badge pills ── */
+.admin-badge {
+  transition: transform var(--transition-fast) !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.admin-badge:hover {
+  transform: scale(1.06) !important;
+}
+
+/* ── Chart cards ── */
+.admin-chart-card {
+  transition: box-shadow var(--transition-base) !important;
+  overflow: hidden;
+}
+
+.admin-chart-card:hover {
+  box-shadow: var(--shadow-card-hover) !important;
+}
+
+/* ── Admin avatar ── */
+.admin-avatar {
+  transition: transform var(--transition-spring) !important;
+  box-shadow: 0 2px 10px rgba(23, 59, 94, 0.2) !important;
+}
+
+.admin-avatar:hover {
+  transform: scale(1.07) !important;
+}
+
+/* ── Toolbar inputs ── */
+.admin-search-input,
+.admin-select {
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast) !important;
+}
+
+.admin-search-input:focus {
+  box-shadow: 0 0 0 4px rgba(8, 109, 125, 0.12) !important;
+  transform: none;
+}
+
+/* ── Pagination ── */
+.admin-page-btn {
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast),
+    transform var(--transition-fast) !important;
+}
+
+.admin-page-btn:hover {
+  transform: scale(1.05) !important;
+}
+
+/* ── Empty / loading states ── */
+.admin-empty,
+.admin-loading {
+  animation: fadeInUp 0.5s ease both;
+}
+
+/* ── Refined Admin Panel Hover Standards ── */
+@media (hover: hover) {
+  .admin-nav-item {
+    transition: background-color var(--transition-hover), color var(--transition-hover), transform var(--transition-hover) !important;
+  }
+
+  .admin-nav-item:hover {
+    transform: translateX(4px) !important;
+    background-color: #f1f5f9 !important;
+    color: #0f172a !important;
+  }
+
+  .admin-nav-item .admin-nav-icon {
+    transition: transform 0.2s ease;
+  }
+
+  .admin-nav-item:hover .admin-nav-icon {
+    transform: scale(1.1);
+  }
+
+  .admin-card {
+    transition: transform var(--transition-lift), box-shadow var(--transition-lift), border-color var(--transition-hover) !important;
+  }
+
+  .admin-card:hover {
+    transform: translateY(-3px) !important;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08) !important;
+    border-color: rgba(8, 109, 125, 0.25) !important;
+  }
+
+  .admin-table tbody tr {
+    transition: background-color 0.18s ease !important;
+  }
+
+  .admin-table tbody tr:hover {
+    background-color: rgba(8, 109, 125, 0.04) !important;
+  }
+
+  .admin-btn {
+    transition: transform var(--transition-spring), box-shadow var(--transition-base), background-color var(--transition-fast), border-color var(--transition-fast) !important;
+  }
+
+  .admin-btn:hover {
+    transform: translateY(-1.5px) !important;
+    box-shadow: 0 4px 12px rgba(8, 109, 125, 0.18) !important;
+  }
+
+  .admin-btn:active {
+    transform: translateY(0) scale(0.985) !important;
+  }
+
+  .admin-logout-btn {
+    transition: all 0.2s ease !important;
+  }
+
+  .admin-logout-btn:hover {
+    background-color: #fee2e2 !important;
+    color: #dc2626 !important;
+    transform: translateY(-1px) !important;
+  }
+
+  .admin-modal-close {
+    transition: transform var(--transition-fast), color var(--transition-fast);
+  }
+
+  .admin-modal-close:hover {
+    color: #0f172a;
+    transform: scale(1.15) rotate(90deg);
+  }
+
+  .admin-tab {
+    transition: all var(--transition-fast) !important;
+  }
+
+  .admin-tab:hover {
+    transform: translateY(-1px) !important;
+    color: #086d7d !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-sidebar,
+  .admin-card,
+  .admin-nav-item,
+  .admin-btn,
+  .admin-page-btn,
+  .admin-logout-btn,
+  .admin-tab,
+  .admin-modal-close {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

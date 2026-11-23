@@ -52,7 +52,7 @@ export default function FeaturedInstitutes() {
   const handleToggleFeatured = async (inst, targetFeaturedState) => {
     try {
       const res = await adminFetch(`/institutes/${inst._id}/featured`, {
-        method: "PUT",
+        method: "PATCH",
         body: JSON.stringify({
           isFeatured: targetFeaturedState,
           featuredPriority: inst.featuredPriority || 1,
@@ -80,7 +80,7 @@ export default function FeaturedInstitutes() {
     setSubmitting(true);
     try {
       const res = await adminFetch(`/institutes/${editModal._id}/featured`, {
-        method: "PUT",
+        method: "PATCH",
         body: JSON.stringify({
           isFeatured: true,
           featuredPriority: Number(priority) || 1,

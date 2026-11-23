@@ -186,7 +186,205 @@ const loginStudent = async (req, res) => {
   }
 };
 
+/**
+ * Get profile of currently authenticated student
+ * GET /api/auth/me
+ */
+const getStudentProfile = async (req, res) => {
+  try {
+    const studentId = req.user?.id;
+    if (!studentId) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    const student = await Student.findById(studentId);
+    if (!student) {
+      return res.status(404).json({ message: "Student account not found" });
+    }
+
+    if (!student.isActive || student.status === "suspended") {
+      return res.status(403).json({
+        message: "Your account is currently suspended or inactive",
+        suspensionReason: student.suspensionReason || undefined,
+      });
+    }
+
+    return res.status(200).json({
+      student: sanitizeStudent(student),
+    });
+  } catch (error) {
+    return res.status(500).json({
+      message: "Failed to fetch student profile",
+      error: error.message,
+    });
+  }
+};
+
+/**
+ * Update authenticated student profile details
+ * PUT /api/auth/profile
+ */
+const updateStudentProfile = async (req, res) => {
+  try {
+    const studentId = req.user?.id;
+    if (!studentId) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    const student = await Student.findById(studentId);
+    if (!student) {
+      return res.status(404).json({ message: "Student account not found" });
+    }
+
+    if (!student.isActive || student.status === "suspended") {
+      return res.status(403).json({
+        message: "Your account is currently suspended or inactive",
+      });
+    }
+
+    const { name, phone, gender, qualification } = req.body;
+
+    // Validate name if provided
+    if (name !== undefined) {
+      if (!String(name).trim()) {
+        return res.status(400).json({ message: "Full name cannot be empty" });
+      }
+      student.name = String(name).trim();
+    }
+
+    // Validate phone if provided
+    if (phone !== undefined) {
+      const normalizedPhone = String(phone).trim();
+      if (!normalizedPhone) {
+        return res.status(400).json({ message: "Phone number cannot be empty" });
+      }
+      if (!PHONE_REGEX.test(normalizedPhone)) {
+        return res.status(400).json({ message: "Please enter a valid phone number" });
+      }
+      student.phone = normalizedPhone;
+    }
+
+    // Validate gender if provided
+    if (gender !== undefined) {
+      if (gender === "" || gender === null) {
+        student.gender = undefined;
+      } else if (!GENDER_OPTIONS.includes(gender)) {
+        return res.status(400).json({
+          message: `Invalid gender option. Allowed: ${GENDER_OPTIONS.join(", ")}`,
+        });
+      } else {
+        student.gender = gender;
+      }
+    }
+
+    // Validate qualification if provided
+    if (qualification !== undefined) {
+      if (qualification === "" || qualification === null) {
+        student.qualification = undefined;
+      } else if (!QUALIFICATION_OPTIONS.includes(qualification)) {
+        return res.status(400).json({
+          message: `Invalid qualification option. Allowed: ${QUALIFICATION_OPTIONS.join(", ")}`,
+        });
+      } else {
+        student.qualification = qualification;
+      }
+    }
+
+    // Save changes (only allowed fields updated)
+    await student.save();
+
+    return res.status(200).json({
+      message: "Profile updated successfully",
+      student: sanitizeStudent(student),
+    });
+  } catch (error) {
+    if (error.name === "ValidationError") {
+      const firstError = Object.values(error.errors)[0];
+      return res.status(400).json({
+        message: firstError?.message || "Validation failed",
+      });
+    }
+
+    return res.status(500).json({
+      message: "Failed to update profile",
+      error: error.message,
+    });
+  }
+};
+
+/**
+ * Change student password securely
+ * PUT /api/auth/change-password
+ */
+const changePassword = async (req, res) => {
+  try {
+    const studentId = req.user?.id;
+    if (!studentId) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    const { currentPassword, newPassword, confirmPassword } = req.body;
+
+    if (!currentPassword) {
+      return res.status(400).json({ message: "Current password is required" });
+    }
+
+    if (!newPassword) {
+      return res.status(400).json({ message: "New password is required" });
+    }
+
+    if (String(newPassword).length < 6) {
+      return res.status(400).json({
+        message: "New password must be at least 6 characters long",
+      });
+    }
+
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({
+        message: "New password and confirmation do not match",
+      });
+    }
+
+    if (currentPassword === newPassword) {
+      return res.status(400).json({
+        message: "New password must be different from current password",
+      });
+    }
+
+    const student = await Student.findById(studentId).select("+password");
+    if (!student) {
+      return res.status(404).json({ message: "Student account not found" });
+    }
+
+    if (!student.isActive || student.status === "suspended") {
+      return res.status(403).json({
+        message: "Your account is currently suspended or inactive",
+      });
+    }
+
+    const isMatch = await bcrypt.compare(String(currentPassword), student.password);
+    if (!isMatch) {
+      return res.status(400).json({ message: "Current password is incorrect" });
+    }
+
+    student.password = await bcrypt.hash(String(newPassword), 10);
+    await student.save();
+
+    return res.status(200).json({
+      message: "Password changed successfully",
+    });
+  } catch (error) {
+    return res.status(500).json({
+      message: "Failed to change password",
+      error: error.message,
+    });
+  }
+};
+
 module.exports = {
   registerStudent,
   loginStudent,
+  getStudentProfile,
+  updateStudentProfile,
+  changePassword,
 };

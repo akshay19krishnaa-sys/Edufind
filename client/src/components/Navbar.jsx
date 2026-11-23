@@ -7,6 +7,7 @@ import "./Navbar.css";
 const NAV_LINKS = [
   { to: "/", label: "Home", end: true },
   { to: "/institutes", label: "Explore Institutes" },
+  { to: "/compare", label: "Compare" },
   { to: "/courses", label: "Online Courses" },
 ];
 
@@ -20,6 +21,7 @@ function Navbar() {
   const { isAuthenticated: isInstituteAuth } = useInstituteAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [instituteOpen, setInstituteOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const dropdownRef = useRef(null);
   const location = useLocation();
 
@@ -34,6 +36,15 @@ function Navbar() {
     setMenuOpen(false);
     setInstituteOpen(false);
   };
+
+  // Scroll-based navbar shadow
+  useEffect(() => {
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 12);
+    };
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -59,7 +70,7 @@ function Navbar() {
 
   return (
     <>
-      <header className="site-navbar">
+      <header className={`site-navbar${scrolled ? " scrolled" : ""}`}>
         <nav className="navbar-inner">
           {/* ── Brand ── */}
           <Link to="/" className="navbar-brand" onClick={closeMenu} aria-label="EduFind">
@@ -136,16 +147,27 @@ function Navbar() {
           {/* ── Desktop auth buttons ── */}
           <div className="navbar-actions">
             {isAuthenticated ? (
-              <Link
-                to="/student/dashboard"
-                className="navbar-btn navbar-btn--solid"
-                id="nav-dashboard-btn"
-              >
-                Dashboard
-                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-                  <path d="M3 7h8M7.5 3.5L11 7l-3.5 3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              </Link>
+              <>
+                <Link
+                  to="/favorites"
+                  className="navbar-btn navbar-btn--ghost"
+                  id="nav-favorites-btn"
+                  title="Saved Favorites"
+                  style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
+                >
+                  <span style={{ color: "#e11d48", fontSize: "1rem" }}>♥</span> Favorites
+                </Link>
+                <Link
+                  to="/student/dashboard"
+                  className="navbar-btn navbar-btn--solid"
+                  id="nav-dashboard-btn"
+                >
+                  Dashboard
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                    <path d="M3 7h8M7.5 3.5L11 7l-3.5 3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                </Link>
+              </>
             ) : (
               <>
                 <Link to="/login" className="navbar-btn navbar-btn--ghost">
@@ -221,14 +243,24 @@ function Navbar() {
 
           <div className="drawer-auth">
             {isAuthenticated ? (
-              <Link
-                to="/student/dashboard"
-                className="navbar-btn navbar-btn--solid drawer-auth-btn"
-                id="drawer-dashboard-btn"
-                onClick={closeMenu}
-              >
-                Dashboard →
-              </Link>
+              <>
+                <Link
+                  to="/favorites"
+                  className="drawer-link"
+                  style={{ color: "#e11d48", fontWeight: 700 }}
+                  onClick={closeMenu}
+                >
+                  ♥ Saved Favorites
+                </Link>
+                <Link
+                  to="/student/dashboard"
+                  className="navbar-btn navbar-btn--solid drawer-auth-btn"
+                  id="drawer-dashboard-btn"
+                  onClick={closeMenu}
+                >
+                  Dashboard →
+                </Link>
+              </>
             ) : (
               <>
                 <Link to="/login" className="navbar-btn navbar-btn--ghost drawer-auth-btn" onClick={closeMenu}>

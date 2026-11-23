@@ -44,6 +44,9 @@ const reviewSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Compound unique index ensuring one review per student per institute
+reviewSchema.index({ student: 1, institute: 1 }, { unique: true });
+
 const Review = mongoose.model("Review", reviewSchema);
 
 module.exports = Review;

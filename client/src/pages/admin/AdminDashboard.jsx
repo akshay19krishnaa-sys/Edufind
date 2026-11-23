@@ -62,7 +62,7 @@ export default function AdminDashboard() {
   } = metrics || {};
 
   return (
-    <div>
+    <div className="anim-fade-up">
       {/* Page Header */}
       <div className="admin-page-header">
         <div>

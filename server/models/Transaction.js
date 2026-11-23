@@ -28,6 +28,16 @@ const transactionSchema = new mongoose.Schema(
       required: false,
       index: true,
     },
+    course: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Course",
+      required: false,
+      index: true,
+    },
+    courseTitle: {
+      type: String,
+      default: "",
+    },
     studentName: {
       type: String,
       default: "",

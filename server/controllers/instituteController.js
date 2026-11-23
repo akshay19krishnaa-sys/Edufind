@@ -254,6 +254,10 @@ const updateInstituteProfile = async (req, res) => {
       duration,
       contactPhone,
       image,
+      logo,
+      logoPublicId,
+      coverImage,
+      coverImagePublicId,
     } = req.body;
 
     // Disallow touching isVerified, role, password, _id or contactEmail via this endpoint
@@ -263,6 +267,10 @@ const updateInstituteProfile = async (req, res) => {
     if (duration && String(duration).trim()) institute.duration = String(duration).trim();
     if (contactPhone && String(contactPhone).trim()) institute.contactPhone = String(contactPhone).trim();
     if (image !== undefined) institute.image = String(image || "").trim();
+    if (logo !== undefined) institute.logo = String(logo || "").trim();
+    if (logoPublicId !== undefined) institute.logoPublicId = String(logoPublicId || "").trim();
+    if (coverImage !== undefined) institute.coverImage = String(coverImage || "").trim();
+    if (coverImagePublicId !== undefined) institute.coverImagePublicId = String(coverImagePublicId || "").trim();
 
     if (fees !== undefined && fees !== null && fees !== "") {
       const parsed = Number(fees);

@@ -60,14 +60,23 @@ export default function ContentModeration() {
   const handleConfirmResolution = async () => {
     if (!activeReport) return;
 
+    let actionTaken = "none";
+    if (resolutionStatus === "dismissed") {
+      actionTaken = "dismissed";
+    } else if (hideTargetContent) {
+      actionTaken = "content_hidden";
+    } else {
+      actionTaken = "none";
+    }
+
     setSubmitting(true);
     try {
-      const res = await adminFetch(`/moderation/reports/${activeReport._id}/resolve`, {
-        method: "PUT",
+      const res = await adminFetch(`/moderation/reports/${activeReport._id}`, {
+        method: "PATCH",
         body: JSON.stringify({
-          status: resolutionStatus,
-          actionNotes: actionNotes.trim() || undefined,
-          hideContent: hideTargetContent && resolutionStatus === "resolved",
+          actionTaken,
+          moderatorNotes: actionNotes.trim(),
+          newStatus: resolutionStatus,
         }),
       });
 

@@ -946,3 +946,614 @@
 .sd-retry-btn:hover {
   background: #7f1d1d;
 }
+
+
+/* ── Student Profile Editing & Security Form Styles ── */
+.sd-profile-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  margin-top: 1rem;
+}
+
+.sd-profile-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.sd-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  background: var(--color-primary);
+  color: #ffffff;
+  border: none;
+  border-radius: var(--radius-md);
+  padding: 0.65rem 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.sd-btn-primary:hover:not(:disabled) {
+  background: var(--color-primary-light, #1e40af);
+  transform: translateY(-1px);
+}
+
+.sd-btn-primary:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.sd-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  background: #ffffff;
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 0.65rem 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.sd-btn-secondary:hover:not(:disabled) {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.sd-btn-secondary:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.sd-edit-card {
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 1.75rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+}
+
+.sd-edit-card-title {
+  margin: 0 0 0.5rem 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.sd-edit-card-sub {
+  margin: 0 0 1.5rem 0;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.sd-form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25rem;
+}
+
+@media (min-width: 640px) {
+  .sd-form-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.sd-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.sd-form-group--full {
+  grid-column: 1 / -1;
+}
+
+.sd-form-label {
+  font-size: 0.825rem;
+  font-weight: 700;
+  color: #334155;
+}
+
+.sd-form-input,
+.sd-form-select {
+  padding: 0.65rem 0.85rem;
+  border: 1.5px solid #cbd5e1;
+  border-radius: var(--radius-md);
+  font-size: 0.9rem;
+  color: #0f172a;
+  background-color: #ffffff;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+  outline: none;
+  font-family: inherit;
+}
+
+.sd-form-input:focus,
+.sd-form-select:focus {
+  border-color: var(--color-secondary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.sd-form-input:disabled,
+.sd-form-input[readonly] {
+  background-color: #f1f5f9;
+  color: #64748b;
+  cursor: not-allowed;
+  border-color: #e2e8f0;
+}
+
+.sd-form-input--error,
+.sd-form-select--error {
+  border-color: #ef4444;
+}
+
+.sd-form-input--error:focus,
+.sd-form-select--error:focus {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12);
+}
+
+.sd-field-error {
+  font-size: 0.775rem;
+  font-weight: 600;
+  color: #dc2626;
+  margin-top: 0.2rem;
+}
+
+.sd-field-hint {
+  font-size: 0.775rem;
+  color: #64748b;
+  margin-top: 0.2rem;
+}
+
+.sd-input-with-action {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.sd-input-with-action .sd-form-input {
+  width: 100%;
+  padding-right: 2.75rem;
+}
+
+.sd-input-action-btn {
+  position: absolute;
+  right: 0.65rem;
+  background: transparent;
+  border: none;
+  color: #64748b;
+  cursor: pointer;
+  padding: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition: color var(--transition-fast);
+}
+
+.sd-input-action-btn:hover {
+  color: #0f172a;
+}
+
+.sd-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.sd-alert-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+  margin-bottom: 1.25rem;
+  line-height: 1.4;
+}
+
+.sd-alert-banner--success {
+  background-color: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+}
+
+.sd-alert-banner--error {
+  background-color: #fef2f2;
+  border: 1px solid #fecdd3;
+  color: #991b1b;
+}
+
+.sd-alert-close-btn {
+  margin-left: auto;
+  background: transparent;
+  border: none;
+  font-weight: 700;
+  cursor: pointer;
+  color: inherit;
+  opacity: 0.7;
+}
+
+.sd-alert-close-btn:hover {
+  opacity: 1;
+}
+/* ============================================================
+   EduFind — Student Dashboard Premium UI Enhancements
+   ============================================================ */
+
+/* ── Stat card animations ── */
+.sd-stat-card {
+  transition:
+    transform var(--transition-base),
+    box-shadow var(--transition-base),
+    border-color var(--transition-base) !important;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+
+.sd-stat-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(22, 138, 139, 0.03) 0%, rgba(244, 201, 93, 0.03) 100%);
+  opacity: 0;
+  transition: opacity var(--transition-base);
+}
+
+.sd-stat-card:hover {
+  transform: translateY(-3px) !important;
+  box-shadow: var(--shadow-card-hover) !important;
+}
+
+.sd-stat-card:hover::before {
+  opacity: 1;
+}
+
+/* ── Animated counter ── */
+.sd-stat-num {
+  display: inline-block;
+  transition: transform var(--transition-spring) !important;
+}
+
+.sd-stat-card:hover .sd-stat-num {
+  transform: scale(1.08) !important;
+}
+
+/* ── Nav items enhanced ── */
+.sd-nav-item {
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    transform var(--transition-fast) !important;
+}
+
+.sd-nav-item:hover {
+  background: rgba(255, 255, 255, 0.11) !important;
+  color: #fff !important;
+  transform: translateX(3px) !important;
+}
+
+.sd-nav-item--active {
+  background: linear-gradient(90deg, rgba(22, 138, 139, 0.32) 0%, rgba(22, 138, 139, 0.18) 100%) !important;
+  border-left: 3px solid var(--color-accent) !important;
+  transform: none !important;
+}
+
+/* ── Avatar ring animation ── */
+.sd-avatar {
+  position: relative !important;
+  transition: transform var(--transition-spring) !important;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.15), 0 4px 12px rgba(0,0,0,0.25) !important;
+}
+
+.sd-avatar:hover {
+  transform: scale(1.07) !important;
+}
+
+/* ── Section transitions ── */
+.sd-content > * {
+  animation: fadeInUp 0.5s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+/* ── Topbar enhancement ── */
+.sd-topbar {
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  background: rgba(255, 255, 255, 0.96) !important;
+  box-shadow: 0 1px 12px rgba(23, 59, 94, 0.08) !important;
+}
+
+/* ── Welcome section ── */
+.sd-welcome {
+  animation: fadeInUp 0.6s ease both;
+}
+
+/* ── App card hover ── */
+.sd-app-card,
+.sd-fav-card,
+.sd-enroll-card {
+  transition:
+    transform var(--transition-base),
+    box-shadow var(--transition-base),
+    border-color var(--transition-base) !important;
+}
+
+.sd-app-card:hover,
+.sd-fav-card:hover,
+.sd-enroll-card:hover {
+  transform: translateY(-3px) !important;
+  box-shadow: var(--shadow-card-hover) !important;
+  border-color: rgba(22, 138, 139, 0.25) !important;
+}
+
+/* ── Status badges ── */
+.sd-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transition: transform var(--transition-fast) !important;
+}
+
+.sd-badge:hover {
+  transform: scale(1.05) !important;
+}
+
+/* ── Loading skeletons ── */
+.sd-skeleton {
+  background: linear-gradient(90deg, #e8edf4 25%, #dde4ee 50%, #e8edf4 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite linear;
+  border-radius: var(--radius-sm);
+}
+
+/* ── Empty state ── */
+.sd-empty {
+  animation: fadeInUp 0.5s ease both !important;
+}
+
+.sd-empty-icon {
+  animation: float-soft 4s ease-in-out infinite;
+  display: inline-block;
+}
+
+/* ── Review stars animation ── */
+.sd-star {
+  transition: transform var(--transition-spring), color var(--transition-fast) !important;
+}
+
+.sd-star:hover {
+  transform: scale(1.3) !important;
+}
+
+/* ── Upload progress bar ── */
+.sd-upload-progress-bar {
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(22, 138, 139, 0.12);
+}
+
+.sd-upload-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--color-secondary), var(--color-secondary-light));
+  transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.sd-upload-progress-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+  animation: shimmer 1.5s infinite;
+}
+
+/* ── Payment history card ── */
+.sd-payment-card {
+  transition:
+    transform var(--transition-fast),
+    box-shadow var(--transition-fast) !important;
+  border-left: 3px solid var(--color-secondary) !important;
+}
+
+.sd-payment-card:hover {
+  transform: translateX(3px) !important;
+  box-shadow: var(--shadow-card) !important;
+}
+
+/* ── Alert banner slide-in ── */
+.sd-alert-banner {
+  animation: slideInLeft 0.35s cubic-bezier(0.4, 0, 0.2, 1) both;
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.sd-alert-banner--error {
+  background: #fef2f2;
+  border: 1px solid #fecdd3;
+  color: #be123c;
+}
+
+.sd-alert-banner--success {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #15803d;
+}
+
+/* ── Button enhancements ── */
+.sd-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.65rem 1.5rem;
+  border: none;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-light) 100%);
+  color: var(--color-white);
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  letter-spacing: -0.01em;
+  font-family: inherit;
+  transition:
+    transform var(--transition-spring),
+    box-shadow var(--transition-base) !important;
+  box-shadow: var(--shadow-primary);
+}
+
+.sd-btn-primary:hover {
+  transform: translateY(-2px) !important;
+  box-shadow: 0 8px 20px rgba(23, 59, 94, 0.3) !important;
+}
+
+.sd-btn-primary:active {
+  transform: translateY(0) !important;
+}
+
+.sd-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.6rem 1.25rem;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  color: var(--color-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  transition:
+    border-color var(--transition-fast),
+    background var(--transition-fast),
+    transform var(--transition-fast) !important;
+}
+
+.sd-btn-secondary:hover {
+  border-color: var(--color-secondary);
+  background: var(--color-mint);
+  color: var(--color-secondary);
+  transform: translateY(-1px) !important;
+}
+
+/* ── Refined Dashboard Hover Interactions ── */
+@media (hover: hover) {
+  .sd-nav-item {
+    transition: background-color var(--transition-hover), color var(--transition-hover), transform var(--transition-hover) !important;
+  }
+
+  .sd-nav-item:hover {
+    transform: translateX(4px) !important;
+    background: rgba(255, 255, 255, 0.12) !important;
+  }
+
+  .sd-nav-item .sd-nav-icon {
+    transition: transform 0.2s ease, color 0.2s ease;
+  }
+
+  .sd-nav-item:hover .sd-nav-icon {
+    transform: scale(1.12);
+  }
+
+  .sd-stat-card {
+    transition: transform var(--transition-lift), box-shadow var(--transition-lift), border-color var(--transition-hover) !important;
+  }
+
+  .sd-stat-card:hover {
+    transform: translateY(-3px) !important;
+    box-shadow: 0 10px 24px rgba(18, 53, 91, 0.1) !important;
+    border-color: rgba(22, 138, 139, 0.25) !important;
+  }
+
+  .sd-app-card,
+  .sd-enrolled-card {
+    transition: transform var(--transition-lift), box-shadow var(--transition-lift), border-color var(--transition-hover) !important;
+  }
+
+  .sd-app-card:hover,
+  .sd-enrolled-card:hover {
+    transform: translateY(-2.5px) !important;
+    box-shadow: 0 8px 24px rgba(18, 53, 91, 0.08) !important;
+    border-color: rgba(22, 138, 139, 0.2) !important;
+  }
+
+  .sd-payment-card {
+    transition: transform var(--transition-lift), box-shadow var(--transition-lift), border-color var(--transition-hover) !important;
+  }
+
+  .sd-payment-card:hover {
+    transform: translateX(4px) translateY(-1px) !important;
+    box-shadow: 0 8px 20px rgba(18, 53, 91, 0.08) !important;
+    border-color: var(--color-secondary) !important;
+  }
+
+  .sd-btn-primary:active,
+  .sd-btn-secondary:active {
+    transform: scale(0.985) !important;
+  }
+
+  .sd-modal-close {
+    transition: transform var(--transition-fast), color var(--transition-fast);
+  }
+
+  .sd-modal-close:hover {
+    color: var(--color-primary);
+    transform: scale(1.15) rotate(90deg);
+  }
+
+  .sd-star-btn {
+    transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.15s ease;
+    cursor: pointer;
+  }
+
+  .sd-star-btn:hover {
+    transform: scale(1.22);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sd-sidebar,
+  .sd-nav-item,
+  .sd-stat-card,
+  .sd-app-card,
+  .sd-enrolled-card,
+  .sd-payment-card,
+  .sd-btn-primary,
+  .sd-btn-secondary,
+  .sd-star-btn,
+  .sd-alert-banner {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

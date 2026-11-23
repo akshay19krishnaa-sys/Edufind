@@ -65,7 +65,7 @@ export default function InstituteManagement() {
     setSubmitting(true);
     try {
       const res = await adminFetch(`/institutes/${institute._id}/verification`, {
-        method: "PUT",
+        method: "PATCH",
         body: JSON.stringify({
           status: action,
           reviewNotes: reviewNotes.trim() || undefined,

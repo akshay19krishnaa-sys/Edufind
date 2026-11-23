@@ -56,6 +56,7 @@ const getAdminApplications = async (req, res) => {
       Application.find(query)
         .populate("student", "name email phone qualification")
         .populate("institute", "name location isVerified contactEmail")
+        .populate("courseId", "title category level duration fees mode status")
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limitNum),
@@ -101,7 +102,8 @@ const getAdminApplicationDetails = async (req, res) => {
     const { id } = req.params;
     const application = await Application.findById(id)
       .populate("student")
-      .populate("institute");
+      .populate("institute")
+      .populate("courseId");
 
     if (!application) {
       return res.status(404).json({ message: "Application not found" });

@@ -1,9 +1,23 @@
 import { useState, useEffect, useCallback } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import { useFavorites } from "../../context/FavoritesContext";
+import { getCompareList } from "../../utils/compareStorage";
 import "../../styles/StudentDashboard.css";
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
+const GENDER_OPTIONS = ["Male", "Female", "Other", "Prefer not to say"];
+const QUALIFICATION_OPTIONS = [
+  "SSLC",
+  "Higher Secondary (+2)",
+  "Diploma",
+  "ITI",
+  "Undergraduate",
+  "Postgraduate",
+  "Other",
+];
+const PHONE_REGEX = /^[+\d][\d\s-]{7,18}\d$/;
 
 /* ── Tiny inline SVG icons (no external dependency) ── */
 const Icon = {
@@ -42,6 +56,11 @@ const Icon = {
       <path d="M6 14h4M8 11v3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
     </svg>
   ),
+  heart: (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+    </svg>
+  ),
   applications: (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
       <rect x="2.5" y="1.5" width="11" height="13" rx="1.5" stroke="currentColor" strokeWidth="1.5"/>
@@ -53,6 +72,20 @@ const Icon = {
       <circle cx="8" cy="5" r="3" stroke="currentColor" strokeWidth="1.5"/>
       <path d="M2.5 14c0-3.038 2.462-5.5 5.5-5.5s5.5 2.462 5.5 5.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
       <path d="M10 11.5l1.5 1.5 2-2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+    </svg>
+  ),
+  creditCard: (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="1" y="4" width="22" height="16" rx="2" ry="2"/>
+      <line x1="1" y1="10" x2="23" y2="10"/>
+    </svg>
+  ),
+  receipt: (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1-2-1z" />
+      <line x1="8" y1="6" x2="16" y2="6" />
+      <line x1="8" y1="10" x2="16" y2="10" />
+      <line x1="8" y1="14" x2="12" y2="14" />
     </svg>
   ),
   profile: (
@@ -148,8 +181,10 @@ const NAV_ITEMS = [
   {
     group: "My Activity",
     items: [
+      { id: "favorites",    label: "Saved Favorites",      icon: "heart",        type: "section", available: true },
       { id: "applications", label: "My Applications",      icon: "applications", type: "section", available: true },
-      { id: "enrolled",     label: "My Enrolled Courses",  icon: "enrolled",     type: "section" },
+      { id: "enrolled",     label: "My Enrolled Courses",  icon: "enrolled",     type: "section", available: true },
+      { id: "payments",     label: "Payment History",      icon: "creditCard",   type: "section", available: true },
     ],
   },
   {
@@ -180,7 +215,7 @@ const QUICK_CARDS = [
     color: "blue",
     href: "/compare",
     cta: "Compare",
-    available: false,
+    available: true,
   },
   {
     id: "courses",
@@ -190,7 +225,17 @@ const QUICK_CARDS = [
     color: "amber",
     href: "/courses",
     cta: "Explore",
-    available: false,
+    available: true,
+  },
+  {
+    id: "favorites",
+    title: "Saved Favorites",
+    desc: "Shortlist and revisit your favorite partner institutes.",
+    icon: "heart",
+    color: "rose",
+    section: "favorites",
+    cta: "View Favorites",
+    available: true,
   },
   {
     id: "applications",
@@ -205,12 +250,22 @@ const QUICK_CARDS = [
   {
     id: "enrolled",
     title: "Enrolled Courses",
-    desc: "Resume your ongoing online learning journeys.",
+    desc: "View verified admissions and enrolled course tracks.",
     icon: "enrolled",
     color: "green",
     section: "enrolled",
-    cta: "View",
-    available: false,
+    cta: "View Enrollments",
+    available: true,
+  },
+  {
+    id: "payments",
+    title: "Payment History",
+    desc: "Receipts and ledger of verified course payments.",
+    icon: "creditCard",
+    color: "amber",
+    section: "payments",
+    cta: "View Receipts",
+    available: true,
   },
   {
     id: "profile",
@@ -220,7 +275,7 @@ const QUICK_CARDS = [
     color: "rose",
     section: "profile",
     cta: "Edit",
-    available: false,
+    available: true,
   },
 ];
 
@@ -228,15 +283,35 @@ const QUICK_CARDS = [
    StudentDashboard
 ══════════════════════════════════════════════════════ */
 function StudentDashboard() {
-  const { student, token, logout } = useAuth();
+  const { student, token, logout, updateStudent } = useAuth();
+  const { favoritesList, toggleFavorite, actionPendingId, refreshFavorites, loading: loadingFavs } = useFavorites();
   const navigate = useNavigate();
+  const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState("overview");
+  const [activeSection, setActiveSection] = useState(
+    location.state?.section || "overview"
+  );
+
+  useEffect(() => {
+    if (location.state?.section) {
+      setActiveSection(location.state.section);
+    }
+  }, [location.state]);
 
   // Real Applications State
   const [applications, setApplications] = useState([]);
   const [loadingApps, setLoadingApps] = useState(true);
   const [appsError, setAppsError] = useState(null);
+
+  // Enrolled Courses State (Phase 9)
+  const [enrollments, setEnrollments] = useState([]);
+  const [loadingEnrollments, setLoadingEnrollments] = useState(true);
+  const [enrollmentsError, setEnrollmentsError] = useState(null);
+
+  // Payment History State (Phase 9)
+  const [paymentsList, setPaymentsList] = useState([]);
+  const [loadingPayments, setLoadingPayments] = useState(true);
+  const [paymentsError, setPaymentsError] = useState(null);
 
   const fetchApplications = useCallback(async () => {
     if (!token) return;
@@ -270,9 +345,63 @@ function StudentDashboard() {
     }
   }, [token, logout, navigate]);
 
+  const fetchEnrollments = useCallback(async () => {
+    if (!token) return;
+    setLoadingEnrollments(true);
+    setEnrollmentsError(null);
+
+    try {
+      const res = await fetch(`${API_BASE}/api/payments/my-enrollments`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        setEnrollments(Array.isArray(data.enrollments) ? data.enrollments : []);
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.message || "Failed to load enrollments");
+      }
+    } catch (err) {
+      setEnrollmentsError(err.message || "Failed to load enrolled courses");
+    } finally {
+      setLoadingEnrollments(false);
+    }
+  }, [token]);
+
+  const fetchPayments = useCallback(async () => {
+    if (!token) return;
+    setLoadingPayments(true);
+    setPaymentsError(null);
+
+    try {
+      const res = await fetch(`${API_BASE}/api/payments/my-payments`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        setPaymentsList(Array.isArray(data.payments) ? data.payments : []);
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.message || "Failed to load payment history");
+      }
+    } catch (err) {
+      setPaymentsError(err.message || "Failed to load payment ledger");
+    } finally {
+      setLoadingPayments(false);
+    }
+  }, [token]);
+
   useEffect(() => {
     fetchApplications();
-  }, [fetchApplications]);
+    fetchEnrollments();
+    fetchPayments();
+  }, [fetchApplications, fetchEnrollments, fetchPayments]);
 
   const handleLogout = () => {
     logout();
@@ -417,23 +546,50 @@ function StudentDashboard() {
           />
         );
 
+      case "favorites":
+        return (
+          <FavoritesSection
+            favorites={favoritesList}
+            loading={loadingFavs}
+            onToggleFavorite={toggleFavorite}
+            onRefresh={refreshFavorites}
+            actionPendingId={actionPendingId}
+          />
+        );
       case "enrolled":
         return (
-          <EmptySection
-            icon="enrolled"
-            title="No Enrolled Courses"
-            body="You haven't enrolled in any online courses yet. Browse our catalogue to find courses that match your goals."
-            actionLabel="Browse Courses"
-            actionHref="/courses"
+          <EnrolledCoursesSection
+            enrollments={enrollments}
+            loading={loadingEnrollments}
+            error={enrollmentsError}
+            onRefresh={fetchEnrollments}
+          />
+        );
+      case "payments":
+        return (
+          <PaymentHistorySection
+            payments={paymentsList}
+            loading={loadingPayments}
+            error={paymentsError}
+            onRefresh={fetchPayments}
           />
         );
       case "profile":
-        return <ProfileSection student={student} />;
+        return (
+          <ProfileSection
+            student={student}
+            token={token}
+            onUpdateStudent={updateStudent}
+          />
+        );
       default:
         return (
           <OverviewSection
             student={student}
             applicationsCount={applications.length}
+            enrolledCount={enrollments.length}
+            favoritesCount={favoritesList.length}
+            compareCount={getCompareList().length}
             onCardClick={handleCardClick}
           />
         );
@@ -477,7 +633,9 @@ function StudentDashboard() {
 
         {/* Content */}
         <main className="sd-content">
-          {renderSection()}
+          <div key={activeSection} className="anim-fade-up">
+            {renderSection()}
+          </div>
         </main>
       </div>
     </div>
@@ -485,7 +643,7 @@ function StudentDashboard() {
 }
 
 /* ── Overview section ── */
-function OverviewSection({ student, applicationsCount, onCardClick }) {
+function OverviewSection({ student, applicationsCount, enrolledCount = 0, favoritesCount = 0, compareCount = 0, onCardClick }) {
   const studentName = student?.name || "Student";
   const firstName   = studentName.split(" ")[0];
 
@@ -507,16 +665,26 @@ function OverviewSection({ student, applicationsCount, onCardClick }) {
           <p className="sd-stat-number">{applicationsCount}</p>
           <p className="sd-stat-label">Applications</p>
         </div>
-        <div className="sd-stat-card">
-          <p className="sd-stat-number">0</p>
+        <div
+          className="sd-stat-card"
+          style={{ cursor: "pointer" }}
+          onClick={() => onCardClick({ section: "enrolled" })}
+          title="View enrolled courses"
+        >
+          <p className="sd-stat-number">{enrolledCount}</p>
           <p className="sd-stat-label">Enrolled Courses</p>
         </div>
-        <div className="sd-stat-card">
-          <p className="sd-stat-number">0</p>
+        <div
+          className="sd-stat-card"
+          style={{ cursor: "pointer" }}
+          onClick={() => onCardClick({ section: "favorites" })}
+          title="View your saved favorites"
+        >
+          <p className="sd-stat-number">{favoritesCount}</p>
           <p className="sd-stat-label">Saved Institutes</p>
         </div>
         <div className="sd-stat-card">
-          <p className="sd-stat-number">0</p>
+          <p className="sd-stat-number">{compareCount}</p>
           <p className="sd-stat-label">Comparisons</p>
         </div>
       </div>
@@ -550,6 +718,173 @@ function OverviewSection({ student, applicationsCount, onCardClick }) {
             </span>
           </button>
         ))}
+      </div>
+    </>
+  );
+}
+
+/* ── Saved Favorites Section ── */
+function FavoritesSection({
+  favorites = [],
+  loading,
+  onToggleFavorite,
+  onRefresh,
+  actionPendingId,
+}) {
+  if (loading && favorites.length === 0) {
+    return (
+      <div className="sd-apps-loading" aria-live="polite">
+        <div className="inst-spinner" role="status" aria-label="Loading your saved favorites..." />
+        <p>Fetching your saved favorites...</p>
+      </div>
+    );
+  }
+
+  if (favorites.length === 0) {
+    return (
+      <EmptySection
+        icon="heart"
+        title="No Saved Favorites"
+        body="You haven't saved any institutes yet. Explore accredited partner institutes and click the heart icon on any card to shortlist them here."
+        actionLabel="Explore Institutes"
+        actionHref="/institutes"
+      />
+    );
+  }
+
+  return (
+    <>
+      <div className="sd-welcome" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "1rem" }}>
+        <div>
+          <h1 className="sd-welcome-greeting">
+            Saved <span>Favorites</span>
+          </h1>
+          <p className="sd-welcome-sub">
+            Your shortlisted colleges and institutes, ready for quick access and admission applications.
+          </p>
+        </div>
+        <div style={{ display: "flex", gap: "0.5rem" }}>
+          <button
+            type="button"
+            onClick={onRefresh}
+            className="sd-empty-action"
+            style={{ marginTop: 0 }}
+          >
+            Refresh
+          </button>
+          <Link
+            to="/institutes"
+            className="sd-btn-primary"
+            style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}
+          >
+            + Browse More
+          </Link>
+        </div>
+      </div>
+
+      <div className="inst-grid" style={{ marginTop: "1rem" }}>
+        {favorites.map((inst) => {
+          const { _id, name, description, location, courses = [], fees, duration, image, logo, coverImage, isVerified } = inst;
+          const displayCourses = Array.isArray(courses) ? courses.slice(0, 3) : [];
+          const feesLabel = fees != null && fees !== "" ? (Number(fees) === 0 ? "Free" : `₹${Number(fees).toLocaleString("en-IN")}`) : null;
+          const initialsText = initials(name || "Institute");
+          const rawImg = logo || coverImage || image;
+          const imgSrc = rawImg
+            ? rawImg.startsWith("http")
+              ? rawImg
+              : `${API_BASE}/${rawImg.replace(/^\//, "")}`
+            : null;
+
+          const isPending = actionPendingId === _id;
+
+          return (
+            <article key={_id} className="inst-card" aria-label={name}>
+              <div className="inst-card-img-wrap">
+                <button
+                  type="button"
+                  className="inst-fav-btn inst-fav-btn--active"
+                  onClick={() => onToggleFavorite(_id)}
+                  disabled={isPending}
+                  title="Remove from favorites"
+                >
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="#e11d48" stroke="#e11d48" strokeWidth="2.2">
+                    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                  </svg>
+                </button>
+
+                {imgSrc ? (
+                  <img
+                    src={imgSrc}
+                    alt={name}
+                    className="inst-card-img"
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                      e.currentTarget.nextSibling.style.display = "flex";
+                    }}
+                  />
+                ) : null}
+                <div
+                  className="inst-card-img-placeholder"
+                  style={{ display: imgSrc ? "none" : "flex" }}
+                  aria-hidden="true"
+                >
+                  {initialsText}
+                </div>
+                {isVerified && <span className="inst-verified-badge">✓ Verified</span>}
+              </div>
+
+              <div className="inst-card-body">
+                <h2 className="inst-card-name">
+                  <Link to={`/institutes/${_id}`} style={{ color: "inherit", textDecoration: "none" }}>
+                    {name}
+                  </Link>
+                </h2>
+
+                {location && <span className="inst-card-location">📍 {location}</span>}
+
+                {description && <p className="inst-card-desc">{description}</p>}
+
+                {displayCourses.length > 0 && (
+                  <div className="inst-courses-wrap">
+                    {displayCourses.map((c) => (
+                      <span key={c} className="inst-course-pill">
+                        {c}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div className="inst-card-meta">
+                  {feesLabel && (
+                    <span className="inst-meta-item">
+                      💰 <strong>{feesLabel}</strong>
+                    </span>
+                  )}
+                  {duration && (
+                    <span className="inst-meta-item">
+                      ⏱ <strong>{duration}</strong>
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="inst-card-footer" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <button
+                  type="button"
+                  className="fav-card-remove-btn"
+                  onClick={() => onToggleFavorite(_id)}
+                  disabled={isPending}
+                >
+                  ✕ Remove
+                </button>
+
+                <Link to={`/institutes/${_id}`} className="inst-card-btn">
+                  View Details &rarr;
+                </Link>
+              </div>
+            </article>
+          );
+        })}
       </div>
     </>
   );
@@ -611,7 +946,24 @@ function ApplicationsSection({ applications, onRefresh }) {
               <div className="sd-app-details-grid">
                 <div className="sd-app-detail-item">
                   Selected Course / Track:
-                  <strong>{app.course || "General Admission"}</strong>
+                  <strong>
+                    {app.courseId?.title ? (
+                      app.courseId._id ? (
+                        <Link to={`/courses/${app.courseId._id}`} style={{ color: "inherit", textDecoration: "underline" }}>
+                          {app.courseId.title}
+                        </Link>
+                      ) : (
+                        app.courseId.title
+                      )
+                    ) : (
+                      app.course || "General Admission"
+                    )}
+                  </strong>
+                  {app.courseId?.mode && (
+                    <span style={{ fontSize: "0.78rem", color: "#64748b", display: "block", marginTop: "0.15rem" }}>
+                      Mode: {app.courseId.mode} {app.courseId.duration ? `• ${app.courseId.duration}` : ""}
+                    </span>
+                  )}
                 </div>
                 <div className="sd-app-detail-item">
                   Application Date:
@@ -630,6 +982,12 @@ function ApplicationsSection({ applications, onRefresh }) {
               {app.decisionNotes && (
                 <div className="sd-app-notes">
                   <strong>Institute Note:</strong> {app.decisionNotes}
+                </div>
+              )}
+
+              {app.overrideReason && (
+                <div className="sd-app-notes" style={{ background: "#e0f2fe", color: "#0369a1", borderColor: "#bae6fd" }}>
+                  <strong>Administrative Notice:</strong> Status update: &ldquo;{app.overrideReason}&rdquo;
                 </div>
               )}
 
@@ -705,23 +1063,552 @@ function ProfileCard({ student }) {
 }
 
 /* ── Profile section (full page) ── */
-function ProfileSection({ student }) {
+function ProfileSection({ student, token, onUpdateStudent }) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [showPasswordSection, setShowPasswordSection] = useState(false);
+
+  // Profile Form state
+  const [profileForm, setProfileForm] = useState({
+    name: student?.name || "",
+    phone: student?.phone || "",
+    gender: student?.gender || "",
+    qualification: student?.qualification || "",
+  });
+  const [profileErrors, setProfileErrors] = useState({});
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileSuccess, setProfileSuccess] = useState("");
+  const [profileError, setProfileError] = useState("");
+
+  // Password Form state
+  const [pwdForm, setPwdForm] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+  const [pwdErrors, setPwdErrors] = useState({});
+  const [showCurrentPwd, setShowCurrentPwd] = useState(false);
+  const [showNewPwd, setShowNewPwd] = useState(false);
+  const [showConfirmPwd, setShowConfirmPwd] = useState(false);
+  const [savingPwd, setSavingPwd] = useState(false);
+  const [pwdSuccess, setPwdSuccess] = useState("");
+  const [pwdError, setPwdError] = useState("");
+
+  // Keep form in sync when student prop updates
+  useEffect(() => {
+    if (student) {
+      setProfileForm({
+        name: student.name || "",
+        phone: student.phone || "",
+        gender: student.gender || "",
+        qualification: student.qualification || "",
+      });
+    }
+  }, [student]);
+
+  // Sync fresh profile from server on mount
+  useEffect(() => {
+    if (!token) return;
+    let isMounted = true;
+    fetch(`${API_BASE}/api/auth/me`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (isMounted && data?.student && onUpdateStudent) {
+          onUpdateStudent(data.student);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      isMounted = false;
+    };
+  }, [token, onUpdateStudent]);
+
+  // Profile Form handlers
+  const handleProfileChange = (e) => {
+    const { name, value } = e.target;
+    setProfileForm((prev) => ({ ...prev, [name]: value }));
+    setProfileErrors((prev) => ({ ...prev, [name]: "" }));
+    setProfileError("");
+    setProfileSuccess("");
+  };
+
+  const validateProfile = () => {
+    const errs = {};
+    if (!profileForm.name || !profileForm.name.trim()) {
+      errs.name = "Full name is required";
+    }
+    if (!profileForm.phone || !profileForm.phone.trim()) {
+      errs.phone = "Phone number is required";
+    } else if (!PHONE_REGEX.test(profileForm.phone.trim())) {
+      errs.phone = "Please enter a valid phone number (e.g. +91 9876543210)";
+    }
+    return errs;
+  };
+
+  const handleProfileSubmit = async (e) => {
+    e.preventDefault();
+    setProfileSuccess("");
+    setProfileError("");
+
+    const errs = validateProfile();
+    if (Object.keys(errs).length > 0) {
+      setProfileErrors(errs);
+      return;
+    }
+
+    setSavingProfile(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/profile`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          name: profileForm.name.trim(),
+          phone: profileForm.phone.trim(),
+          gender: profileForm.gender || "",
+          qualification: profileForm.qualification || "",
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        throw new Error(data.message || `Update failed with status ${res.status}`);
+      }
+
+      setProfileSuccess(data.message || "Profile details updated successfully!");
+      if (data.student && onUpdateStudent) {
+        onUpdateStudent(data.student);
+      }
+      setIsEditing(false);
+    } catch (err) {
+      setProfileError(err.message || "Failed to update profile");
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleCancelEdit = () => {
+    setProfileForm({
+      name: student?.name || "",
+      phone: student?.phone || "",
+      gender: student?.gender || "",
+      qualification: student?.qualification || "",
+    });
+    setProfileErrors({});
+    setProfileError("");
+    setIsEditing(false);
+  };
+
+  // Password Form handlers
+  const handlePwdChange = (e) => {
+    const { name, value } = e.target;
+    setPwdForm((prev) => ({ ...prev, [name]: value }));
+    setPwdErrors((prev) => ({ ...prev, [name]: "" }));
+    setPwdError("");
+    setPwdSuccess("");
+  };
+
+  const validatePwd = () => {
+    const errs = {};
+    if (!pwdForm.currentPassword) {
+      errs.currentPassword = "Current password is required";
+    }
+    if (!pwdForm.newPassword) {
+      errs.newPassword = "New password is required";
+    } else if (pwdForm.newPassword.length < 6) {
+      errs.newPassword = "New password must be at least 6 characters";
+    }
+    if (!pwdForm.confirmPassword) {
+      errs.confirmPassword = "Confirm your new password";
+    } else if (pwdForm.newPassword !== pwdForm.confirmPassword) {
+      errs.confirmPassword = "Passwords do not match";
+    } else if (pwdForm.currentPassword === pwdForm.newPassword) {
+      errs.newPassword = "New password must be different from current password";
+    }
+    return errs;
+  };
+
+  const handlePwdSubmit = async (e) => {
+    e.preventDefault();
+    setPwdSuccess("");
+    setPwdError("");
+
+    const errs = validatePwd();
+    if (Object.keys(errs).length > 0) {
+      setPwdErrors(errs);
+      return;
+    }
+
+    setSavingPwd(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/change-password`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          currentPassword: pwdForm.currentPassword,
+          newPassword: pwdForm.newPassword,
+          confirmPassword: pwdForm.confirmPassword,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        throw new Error(data.message || `Password change failed with status ${res.status}`);
+      }
+
+      setPwdSuccess("Your password has been changed successfully!");
+      setPwdForm({
+        currentPassword: "",
+        newPassword: "",
+        confirmPassword: "",
+      });
+      setShowPasswordSection(false);
+    } catch (err) {
+      setPwdError(err.message || "Failed to change password");
+    } finally {
+      setSavingPwd(false);
+    }
+  };
+
   if (!student) return null;
+
   return (
-    <>
-      <div className="sd-welcome">
-        <h1 className="sd-welcome-greeting">My <span>Profile</span></h1>
-        <p className="sd-welcome-sub">Your account details registered with EduFind.</p>
+    <div className="sd-profile-wrapper">
+      <div className="sd-welcome" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "1rem" }}>
+        <div>
+          <h1 className="sd-welcome-greeting">My <span>Profile</span></h1>
+          <p className="sd-welcome-sub">Manage your personal information and security credentials.</p>
+        </div>
+        <div className="sd-profile-toolbar">
+          {!isEditing && (
+            <button
+              type="button"
+              className="sd-btn-primary"
+              onClick={() => {
+                setIsEditing(true);
+                setShowPasswordSection(false);
+                setProfileSuccess("");
+                setProfileError("");
+              }}
+            >
+              {Icon.profile} Edit Profile
+            </button>
+          )}
+          <button
+            type="button"
+            className="sd-btn-secondary"
+            onClick={() => {
+              setShowPasswordSection((prev) => !prev);
+              setPwdSuccess("");
+              setPwdError("");
+            }}
+          >
+            🔒 {showPasswordSection ? "Hide Password Form" : "Change Password"}
+          </button>
+        </div>
       </div>
+
+      {/* Global Alerts */}
+      {profileSuccess && (
+        <div className="sd-alert-banner sd-alert-banner--success" role="status">
+          <span>✓ {profileSuccess}</span>
+          <button type="button" className="sd-alert-close-btn" onClick={() => setProfileSuccess("")}>✕</button>
+        </div>
+      )}
+      {profileError && (
+        <div className="sd-alert-banner sd-alert-banner--error" role="alert">
+          <span>⚠ {profileError}</span>
+          <button type="button" className="sd-alert-close-btn" onClick={() => setProfileError("")}>✕</button>
+        </div>
+      )}
+      {pwdSuccess && (
+        <div className="sd-alert-banner sd-alert-banner--success" role="status">
+          <span>✓ {pwdSuccess}</span>
+          <button type="button" className="sd-alert-close-btn" onClick={() => setPwdSuccess("")}>✕</button>
+        </div>
+      )}
+      {pwdError && (
+        <div className="sd-alert-banner sd-alert-banner--error" role="alert">
+          <span>⚠ {pwdError}</span>
+          <button type="button" className="sd-alert-close-btn" onClick={() => setPwdError("")}>✕</button>
+        </div>
+      )}
+
+      {/* Overview Card */}
       <ProfileCard student={student} />
-      <div className="sd-empty">
-        <div className="sd-empty-icon">{Icon.profile}</div>
-        <p className="sd-empty-title">Profile Editing Coming Soon</p>
-        <p className="sd-empty-body">
-          Editing your profile details is not yet available. Your information shown above is from your registration.
-        </p>
-      </div>
-    </>
+
+      {/* Profile Edit Card */}
+      {isEditing && (
+        <div className="sd-edit-card">
+          <h2 className="sd-edit-card-title">Edit Profile Details</h2>
+          <p className="sd-edit-card-sub">
+            Update your personal details below. Your email address is linked to your account identity and cannot be edited.
+          </p>
+
+          <form onSubmit={handleProfileSubmit} noValidate>
+            <div className="sd-form-grid">
+              {/* Full Name */}
+              <div className="sd-form-group">
+                <label htmlFor="student-name-input" className="sd-form-label">
+                  Full Name *
+                </label>
+                <input
+                  id="student-name-input"
+                  name="name"
+                  type="text"
+                  className={`sd-form-input ${profileErrors.name ? "sd-form-input--error" : ""}`}
+                  value={profileForm.name}
+                  onChange={handleProfileChange}
+                  placeholder="Enter your full name"
+                  disabled={savingProfile}
+                  required
+                />
+                {profileErrors.name && (
+                  <span className="sd-field-error">{profileErrors.name}</span>
+                )}
+              </div>
+
+              {/* Email (Read Only) */}
+              <div className="sd-form-group">
+                <label htmlFor="student-email-input" className="sd-form-label">
+                  Email Address (Identity)
+                </label>
+                <input
+                  id="student-email-input"
+                  name="email"
+                  type="email"
+                  className="sd-form-input"
+                  value={student?.email || ""}
+                  readOnly
+                  disabled
+                />
+                <span className="sd-field-hint">Primary account identity. Cannot be changed.</span>
+              </div>
+
+              {/* Phone */}
+              <div className="sd-form-group">
+                <label htmlFor="student-phone-input" className="sd-form-label">
+                  Phone Number *
+                </label>
+                <input
+                  id="student-phone-input"
+                  name="phone"
+                  type="tel"
+                  className={`sd-form-input ${profileErrors.phone ? "sd-form-input--error" : ""}`}
+                  value={profileForm.phone}
+                  onChange={handleProfileChange}
+                  placeholder="+91 9876543210"
+                  disabled={savingProfile}
+                  required
+                />
+                {profileErrors.phone && (
+                  <span className="sd-field-error">{profileErrors.phone}</span>
+                )}
+              </div>
+
+              {/* Gender */}
+              <div className="sd-form-group">
+                <label htmlFor="student-gender-select" className="sd-form-label">
+                  Gender
+                </label>
+                <select
+                  id="student-gender-select"
+                  name="gender"
+                  className="sd-form-select"
+                  value={profileForm.gender}
+                  onChange={handleProfileChange}
+                  disabled={savingProfile}
+                >
+                  <option value="">Select gender...</option>
+                  {GENDER_OPTIONS.map((g) => (
+                    <option key={g} value={g}>{g}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Qualification */}
+              <div className="sd-form-group sd-form-group--full">
+                <label htmlFor="student-qual-select" className="sd-form-label">
+                  Highest Qualification
+                </label>
+                <select
+                  id="student-qual-select"
+                  name="qualification"
+                  className="sd-form-select"
+                  value={profileForm.qualification}
+                  onChange={handleProfileChange}
+                  disabled={savingProfile}
+                >
+                  <option value="">Select highest qualification...</option>
+                  {QUALIFICATION_OPTIONS.map((q) => (
+                    <option key={q} value={q}>{q}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="sd-form-actions">
+              <button
+                type="button"
+                className="sd-btn-secondary"
+                onClick={handleCancelEdit}
+                disabled={savingProfile}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="sd-btn-primary"
+                disabled={savingProfile}
+              >
+                {savingProfile ? "Saving Profile..." : "Save Changes"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Password Change Card */}
+      {showPasswordSection && (
+        <div className="sd-edit-card">
+          <h2 className="sd-edit-card-title">Change Account Password</h2>
+          <p className="sd-edit-card-sub">
+            To update your password, enter your current password followed by your desired new password.
+          </p>
+
+          <form onSubmit={handlePwdSubmit} noValidate>
+            <div className="sd-form-grid">
+              {/* Current Password */}
+              <div className="sd-form-group sd-form-group--full">
+                <label htmlFor="pwd-current-input" className="sd-form-label">
+                  Current Password *
+                </label>
+                <div className="sd-input-with-action">
+                  <input
+                    id="pwd-current-input"
+                    name="currentPassword"
+                    type={showCurrentPwd ? "text" : "password"}
+                    className={`sd-form-input ${pwdErrors.currentPassword ? "sd-form-input--error" : ""}`}
+                    value={pwdForm.currentPassword}
+                    onChange={handlePwdChange}
+                    placeholder="Enter current password"
+                    disabled={savingPwd}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="sd-input-action-btn"
+                    onClick={() => setShowCurrentPwd((prev) => !prev)}
+                    title={showCurrentPwd ? "Hide password" : "Show password"}
+                  >
+                    {showCurrentPwd ? "Hide" : "Show"}
+                  </button>
+                </div>
+                {pwdErrors.currentPassword && (
+                  <span className="sd-field-error">{pwdErrors.currentPassword}</span>
+                )}
+              </div>
+
+              {/* New Password */}
+              <div className="sd-form-group">
+                <label htmlFor="pwd-new-input" className="sd-form-label">
+                  New Password * (min 6 characters)
+                </label>
+                <div className="sd-input-with-action">
+                  <input
+                    id="pwd-new-input"
+                    name="newPassword"
+                    type={showNewPwd ? "text" : "password"}
+                    className={`sd-form-input ${pwdErrors.newPassword ? "sd-form-input--error" : ""}`}
+                    value={pwdForm.newPassword}
+                    onChange={handlePwdChange}
+                    placeholder="Enter new password"
+                    disabled={savingPwd}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="sd-input-action-btn"
+                    onClick={() => setShowNewPwd((prev) => !prev)}
+                    title={showNewPwd ? "Hide password" : "Show password"}
+                  >
+                    {showNewPwd ? "Hide" : "Show"}
+                  </button>
+                </div>
+                {pwdErrors.newPassword && (
+                  <span className="sd-field-error">{pwdErrors.newPassword}</span>
+                )}
+              </div>
+
+              {/* Confirm New Password */}
+              <div className="sd-form-group">
+                <label htmlFor="pwd-confirm-input" className="sd-form-label">
+                  Confirm New Password *
+                </label>
+                <div className="sd-input-with-action">
+                  <input
+                    id="pwd-confirm-input"
+                    name="confirmPassword"
+                    type={showConfirmPwd ? "text" : "password"}
+                    className={`sd-form-input ${pwdErrors.confirmPassword ? "sd-form-input--error" : ""}`}
+                    value={pwdForm.confirmPassword}
+                    onChange={handlePwdChange}
+                    placeholder="Confirm new password"
+                    disabled={savingPwd}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="sd-input-action-btn"
+                    onClick={() => setShowConfirmPwd((prev) => !prev)}
+                    title={showConfirmPwd ? "Hide password" : "Show password"}
+                  >
+                    {showConfirmPwd ? "Hide" : "Show"}
+                  </button>
+                </div>
+                {pwdErrors.confirmPassword && (
+                  <span className="sd-field-error">{pwdErrors.confirmPassword}</span>
+                )}
+              </div>
+            </div>
+
+            <div className="sd-form-actions">
+              <button
+                type="button"
+                className="sd-btn-secondary"
+                onClick={() => {
+                  setShowPasswordSection(false);
+                  setPwdForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+                  setPwdErrors({});
+                  setPwdError("");
+                }}
+                disabled={savingPwd}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="sd-btn-primary"
+                disabled={savingPwd}
+              >
+                {savingPwd ? "Updating Password..." : "Update Password"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -742,6 +1629,261 @@ function EmptySection({ icon, title, body, actionLabel, actionHref }) {
             {actionLabel} {Icon.arrow}
           </Link>
         )}
+      </div>
+    </>
+  );
+}
+
+/* ── Enrolled Courses Section (Phase 9) ── */
+function EnrolledCoursesSection({ enrollments, loading, error, onRefresh }) {
+  if (loading && enrollments.length === 0) {
+    return (
+      <div className="sd-apps-loading" aria-live="polite">
+        <div className="inst-spinner" role="status" aria-label="Loading your enrollments..." />
+        <p>Fetching your enrolled courses...</p>
+      </div>
+    );
+  }
+
+  if (error && enrollments.length === 0) {
+    return (
+      <div className="sd-apps-error" role="alert">
+        <h2 className="sd-apps-error-title">Unable to Load Enrolled Courses</h2>
+        <p className="sd-apps-error-desc">{error}</p>
+        <button type="button" className="sd-retry-btn" onClick={onRefresh}>
+          Try Again
+        </button>
+      </div>
+    );
+  }
+
+  if (enrollments.length === 0) {
+    return (
+      <EmptySection
+        icon="enrolled"
+        title="No Enrolled Courses Yet"
+        body="You haven't enrolled in any online courses yet. Browse our catalogue of verified programs to enroll and reserve your seat."
+        actionLabel="Browse Available Courses"
+        actionHref="/courses"
+      />
+    );
+  }
+
+  return (
+    <>
+      <div className="sd-welcome" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "1rem" }}>
+        <div>
+          <h1 className="sd-welcome-greeting">
+            My Enrolled <span>Courses</span>
+          </h1>
+          <p className="sd-welcome-sub">
+            Your verified course enrollments, active admission seats, and learning programs.
+          </p>
+        </div>
+        <div style={{ display: "flex", gap: "0.5rem" }}>
+          <button type="button" onClick={onRefresh} className="sd-empty-action" style={{ marginTop: 0 }}>
+            Refresh
+          </button>
+          <Link to="/courses" className="sd-btn-primary" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>
+            + Explore More Courses
+          </Link>
+        </div>
+      </div>
+
+      <div className="sd-apps-list">
+        {enrollments.map((enr) => {
+          const course = enr.course || {};
+          const inst = enr.institute || {};
+          const txn = enr.transaction || {};
+
+          return (
+            <div key={enr._id} className="sd-app-card" style={{ borderLeft: "4px solid #16a34a" }}>
+              <div className="sd-app-card-head">
+                <div>
+                  <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "#16a34a", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                    Verified Admission Seat
+                  </span>
+                  <h3 className="sd-app-inst-title" style={{ marginTop: "0.2rem" }}>
+                    {course._id ? (
+                      <Link to={`/courses/${course._id}`}>{course.title || enr.courseTitle}</Link>
+                    ) : (
+                      enr.courseTitle || "Enrolled Course"
+                    )}
+                  </h3>
+                  <div style={{ fontSize: "0.85rem", color: "#64748b", marginTop: "0.15rem" }}>
+                    Offered by <strong>{inst.name || enr.instituteName}</strong> {inst.location && `• 📍 ${inst.location}`}
+                  </div>
+                </div>
+
+                <div style={{ textAlign: "right" }}>
+                  <span className="sd-app-status-badge sd-app-status-badge--accepted" style={{ background: "#dcfce7", color: "#15803d" }}>
+                    ✓ Confirmed Active
+                  </span>
+                  <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "0.35rem", fontFamily: "monospace" }}>
+                    {enr.enrollmentId}
+                  </div>
+                </div>
+              </div>
+
+              <div className="sd-app-details-grid" style={{ marginTop: "1rem" }}>
+                <div className="sd-app-detail-item">
+                  Tuition Paid:
+                  <strong style={{ color: "#1e40af", fontSize: "1.05rem" }}>
+                    ₹{Number(enr.amount || 0).toLocaleString("en-IN")}
+                  </strong>
+                </div>
+
+                <div className="sd-app-detail-item">
+                  Enrollment Date:
+                  <strong>{formatDate(enr.enrollmentDate || enr.createdAt)}</strong>
+                </div>
+
+                <div className="sd-app-detail-item">
+                  Payment Status:
+                  <strong style={{ color: "#16a34a" }}>
+                    ✓ Paid via Razorpay
+                  </strong>
+                </div>
+
+                <div className="sd-app-detail-item">
+                  Mode &amp; Duration:
+                  <strong>{course.mode || "Online"} {course.duration ? `• ${course.duration}` : ""}</strong>
+                </div>
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "1.25rem", paddingTop: "0.75rem", borderTop: "1px solid #f1f5f9", flexWrap: "wrap", gap: "0.5rem" }}>
+                <div style={{ fontSize: "0.78rem", color: "#64748b" }}>
+                  Transaction Ref: <code style={{ color: "#334155" }}>{enr.paymentId || txn.transactionId || "Confirmed"}</code>
+                </div>
+                {course._id && (
+                  <Link
+                    to={`/courses/${course._id}`}
+                    style={{ background: "#2563eb", color: "#ffffff", padding: "0.45rem 1rem", borderRadius: "6px", fontSize: "0.825rem", fontWeight: 700, textDecoration: "none" }}
+                  >
+                    View Program Details &rarr;
+                  </Link>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+/* ── Payment History Section (Phase 9) ── */
+function PaymentHistorySection({ payments, loading, error, onRefresh }) {
+  if (loading && payments.length === 0) {
+    return (
+      <div className="sd-apps-loading" aria-live="polite">
+        <div className="inst-spinner" role="status" aria-label="Loading your payment history..." />
+        <p>Fetching your transaction ledger...</p>
+      </div>
+    );
+  }
+
+  if (error && payments.length === 0) {
+    return (
+      <div className="sd-apps-error" role="alert">
+        <h2 className="sd-apps-error-title">Unable to Load Payment History</h2>
+        <p className="sd-apps-error-desc">{error}</p>
+        <button type="button" className="sd-retry-btn" onClick={onRefresh}>
+          Try Again
+        </button>
+      </div>
+    );
+  }
+
+  if (payments.length === 0) {
+    return (
+      <EmptySection
+        icon="creditCard"
+        title="No Payment History"
+        body="You haven't made any course purchases or admission fee payments yet. When you enroll in courses, your receipts will be tracked here."
+        actionLabel="Browse Available Courses"
+        actionHref="/courses"
+      />
+    );
+  }
+
+  return (
+    <>
+      <div className="sd-welcome" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "1rem" }}>
+        <div>
+          <h1 className="sd-welcome-greeting">
+            Payment <span>History</span>
+          </h1>
+          <p className="sd-welcome-sub">
+            Verified financial receipts for course enrollments and admission payments.
+          </p>
+        </div>
+        <button type="button" onClick={onRefresh} className="sd-empty-action" style={{ marginTop: 0 }}>
+          Refresh Ledger
+        </button>
+      </div>
+
+      <div className="sd-apps-list">
+        {payments.map((p) => {
+          const status = p.status || "pending";
+          const isCompleted = status === "completed" || status === "successful";
+
+          return (
+            <div key={p._id} className="sd-app-card">
+              <div className="sd-app-card-head">
+                <div>
+                  <h3 className="sd-app-inst-title" style={{ fontSize: "1.05rem" }}>
+                    {p.courseTitle || p.purpose || "Course Tuition"}
+                  </h3>
+                  <div style={{ fontSize: "0.825rem", color: "#64748b", marginTop: "0.15rem" }}>
+                    Paid to <strong>{p.institute?.name || p.instituteName || "EduFind Partner Institute"}</strong>
+                  </div>
+                </div>
+
+                <div style={{ textAlign: "right" }}>
+                  <span
+                    className="sd-app-status-badge"
+                    style={{
+                      background: isCompleted ? "#dcfce7" : status === "failed" ? "#fee2e2" : status === "refunded" ? "#f3e8ff" : "#fef3c7",
+                      color: isCompleted ? "#166534" : status === "failed" ? "#991b1b" : status === "refunded" ? "#7e22ce" : "#92400e",
+                    }}
+                  >
+                    {isCompleted ? "✓ Successful" : status === "refunded" ? "Refunded" : status === "failed" ? "Failed" : "Pending"}
+                  </span>
+                  <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "#0f172a", marginTop: "0.35rem" }}>
+                    ₹{Number(p.amount || 0).toLocaleString("en-IN")}
+                  </div>
+                </div>
+              </div>
+
+              <div className="sd-app-details-grid" style={{ marginTop: "1rem" }}>
+                <div className="sd-app-detail-item">
+                  Transaction ID:
+                  <strong style={{ fontFamily: "monospace", fontSize: "0.825rem" }}>
+                    {p.transactionId || "—"}
+                  </strong>
+                </div>
+
+                <div className="sd-app-detail-item">
+                  Order ID:
+                  <strong style={{ fontFamily: "monospace", fontSize: "0.825rem" }}>
+                    {p.orderId || "—"}
+                  </strong>
+                </div>
+
+                <div className="sd-app-detail-item">
+                  Gateway &amp; Method:
+                  <strong>{p.paymentGateway || "Razorpay"} ({p.paymentMethod || "UPI / Card"})</strong>
+                </div>
+
+                <div className="sd-app-detail-item">
+                  Transaction Date:
+                  <strong>{new Date(p.createdAt).toLocaleString("en-IN")}</strong>
+                </div>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </>
   );

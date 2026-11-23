@@ -125,6 +125,22 @@ export function AuthProvider({ children }) {
   }, []);
 
   /**
+   * Call after updating student profile details.
+   * Persists updated student object to localStorage and updates React state.
+   */
+  const updateStudent = useCallback((updatedStudentData) => {
+    setAuth((prev) => {
+      const merged = {
+        ...prev.student,
+        ...updatedStudentData,
+        role: updatedStudentData?.role || prev.student?.role || "student",
+      };
+      localStorage.setItem(STUDENT_DATA_KEY, JSON.stringify(merged));
+      return { ...prev, student: merged };
+    });
+  }, []);
+
+  /**
    * Call on logout.
    * Only clears student keys — does NOT touch institute or admin auth.
    */
@@ -140,6 +156,7 @@ export function AuthProvider({ children }) {
     isAuthenticated: Boolean(auth.token && auth.student && auth.student.role === "student"),
     login,
     logout,
+    updateStudent,
   };
 
   return (

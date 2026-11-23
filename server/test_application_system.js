@@ -150,7 +150,7 @@ async function runTests() {
     },
     body: JSON.stringify({
       instituteId: institute1._id.toString(),
-      course: "Data Science",
+      course: "Full Stack Web Development",
     }),
   });
   console.assert(dupRes.status === 409, `Expected 409 conflict on duplicate apply, got ${dupRes.status}`);

@@ -72,9 +72,9 @@ export default function TransactionMonitoring() {
     setSubmittingRefund(true);
     try {
       const res = await adminFetch(`/transactions/${refundModal._id}/refund`, {
-        method: "POST",
+        method: "PATCH",
         body: JSON.stringify({
-          reason: refundReason.trim(),
+          refundReason: refundReason.trim(),
         }),
       });
 
@@ -95,8 +95,9 @@ export default function TransactionMonitoring() {
 
   const getStatusBadge = (status) => {
     switch (status) {
+      case "completed":
       case "successful":
-        return <span className="admin-badge admin-badge--green">Successful</span>;
+        return <span className="admin-badge admin-badge--green">Completed</span>;
       case "refunded":
         return <span className="admin-badge admin-badge--purple">Refunded</span>;
       case "failed":
@@ -251,8 +252,10 @@ export default function TransactionMonitoring() {
                       )}
                     </td>
                     <td>
-                      <div style={{ fontWeight: 600 }}>{txn.user?.name || "Customer"}</div>
-                      <div style={{ fontSize: "0.75rem", color: "#64748b" }}>{txn.user?.email || "—"}</div>
+                      <div style={{ fontWeight: 600 }}>{txn.student?.name || txn.studentName || txn.user?.name || "Customer"}</div>
+                      <div style={{ fontSize: "0.75rem", color: "#64748b" }}>
+                        {txn.student?.email || txn.user?.email || txn.courseTitle || txn.purpose || "—"}
+                      </div>
                     </td>
                     <td>
                       <span style={{ fontWeight: 800, color: "#0f172a", fontSize: "0.95rem" }}>
@@ -267,7 +270,7 @@ export default function TransactionMonitoring() {
                       {new Date(txn.createdAt).toLocaleString()}
                     </td>
                     <td style={{ textAlign: "right" }}>
-                      {txn.status === "successful" && (
+                      {(txn.status === "completed" || txn.status === "successful") && (
                         <button
                           type="button"
                           className="admin-btn admin-btn-danger admin-btn-sm"

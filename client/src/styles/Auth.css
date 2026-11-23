@@ -512,3 +512,173 @@
   color: var(--color-text-muted);
   line-height: 1.5;
 }
+/* ============================================================
+   EduFind — Auth Page Premium Enhancements
+   ============================================================ */
+
+/* ── Card entrance animation ── */
+.auth-card {
+  animation: scaleIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both !important;
+  box-shadow: var(--shadow-elevated) !important;
+}
+
+/* ── Input focus ring upgrade ── */
+.auth-input:focus {
+  box-shadow: 0 0 0 4px rgba(22, 138, 139, 0.14) !important;
+  transform: none;
+}
+
+/* ── Submit button ── */
+.auth-submit-btn {
+  transition:
+    transform var(--transition-spring),
+    box-shadow var(--transition-base) !important;
+}
+
+.auth-submit-btn:hover {
+  transform: translateY(-2px) !important;
+  box-shadow: var(--shadow-primary) !important;
+}
+
+.auth-submit-btn:active {
+  transform: translateY(0) !important;
+}
+
+/* ── Error message ── */
+.auth-error {
+  animation: slideInLeft 0.3s cubic-bezier(0.4, 0, 0.2, 1) both !important;
+}
+
+/* ── Auth page background ── */
+.auth-page {
+  background:
+    radial-gradient(ellipse 60% 50% at 10% 20%, rgba(221, 243, 240, 0.9) 0%, transparent 55%),
+    radial-gradient(ellipse 40% 40% at 90% 80%, rgba(244, 201, 93, 0.1) 0%, transparent 50%),
+    linear-gradient(180deg, #ffffff 0%, var(--color-background) 100%) !important;
+}
+
+/* ── Link hover ── */
+.auth-link {
+  position: relative;
+  display: inline-block;
+  transition: color var(--transition-fast) !important;
+}
+
+.auth-link::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 0;
+  height: 1.5px;
+  background: var(--color-secondary);
+  transition: width var(--transition-base);
+  border-radius: 999px;
+}
+
+.auth-link:hover::after {
+  width: 100%;
+}
+
+/* ── Password toggle ── */
+.auth-eye-btn {
+  transition: color var(--transition-fast), transform var(--transition-fast) !important;
+}
+
+.auth-eye-btn:hover {
+  transform: scale(1.1) !important;
+}
+
+/* ── Hover enhancements for Auth ── */
+@media (hover: hover) {
+  .auth-submit,
+  .auth-submit-btn {
+    transition: transform var(--transition-lift, 0.26s cubic-bezier(0.16, 1, 0.3, 1)),
+                box-shadow var(--transition-lift, 0.26s cubic-bezier(0.16, 1, 0.3, 1)),
+                background-color var(--transition-fast) !important;
+  }
+
+  .auth-submit:hover:not(:disabled),
+  .auth-submit-btn:hover:not(:disabled) {
+    transform: translateY(-2px) !important;
+    box-shadow: var(--shadow-primary) !important;
+  }
+
+  .auth-submit:active:not(:disabled),
+  .auth-submit-btn:active:not(:disabled) {
+    transform: scale(0.985) !important;
+  }
+
+  .auth-password-toggle {
+    transition: color var(--transition-fast), transform var(--transition-fast);
+  }
+
+  .auth-password-toggle:hover {
+    color: var(--color-primary);
+    transform: translateY(-50%) scale(1.05);
+  }
+
+  .course-remove-btn {
+    transition: background-color var(--transition-fast),
+                color var(--transition-fast),
+                border-color var(--transition-fast),
+                transform var(--transition-fast);
+  }
+
+  .course-remove-btn:hover {
+    background: #fef2f2;
+    color: #dc2626;
+    border-color: #fecaca;
+    transform: scale(1.08);
+  }
+
+  .course-remove-btn:active {
+    transform: scale(0.95);
+  }
+
+  .add-course-btn {
+    transition: background-color var(--transition-fast),
+                color var(--transition-fast),
+                border-color var(--transition-fast),
+                transform var(--transition-fast),
+                box-shadow var(--transition-fast);
+  }
+
+  .add-course-btn:hover {
+    background: var(--color-mint);
+    color: var(--color-primary);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 8px rgba(22, 138, 139, 0.15);
+  }
+
+  .add-course-btn:active {
+    transform: scale(0.98);
+  }
+
+  .institute-auth-back {
+    display: inline-flex;
+    align-items: center;
+    transition: color var(--transition-fast), transform var(--transition-fast);
+  }
+
+  .institute-auth-back:hover {
+    color: var(--color-accent);
+    transform: translateX(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-submit,
+  .auth-submit-btn,
+  .auth-card,
+  .auth-error,
+  .auth-link::after,
+  .auth-eye-btn,
+  .course-remove-btn,
+  .add-course-btn,
+  .institute-auth-back {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

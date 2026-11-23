@@ -38,6 +38,7 @@ const getAdminTransactions = async (req, res) => {
       Transaction.find(query)
         .populate("student", "name email phone")
         .populate("institute", "name location")
+        .populate("course", "title category fees duration")
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limitNum),

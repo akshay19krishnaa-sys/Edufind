@@ -64,11 +64,12 @@ export default function UserManagement() {
 
     setSubmittingAction(true);
     try {
-      const res = await adminFetch(`/users/${user.type}/${user._id}/status`, {
-        method: "PUT",
+      const res = await adminFetch(`/users/${user._id}/status`, {
+        method: "PATCH",
         body: JSON.stringify({
-          status: targetStatus,
-          reason: actionReason.trim() || undefined,
+          type: user.type,
+          action: targetStatus === "suspended" ? "suspend" : "activate",
+          reason: actionReason.trim(),
         }),
       });
 

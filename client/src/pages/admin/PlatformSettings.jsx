@@ -62,7 +62,7 @@ export default function PlatformSettings() {
         try {
           const res = await adminFetch("/settings", {
             method: "PUT",
-            body: JSON.stringify(settings),
+            body: JSON.stringify({ settings }),
           });
 
           const data = await res.json();

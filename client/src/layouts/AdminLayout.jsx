@@ -287,7 +287,9 @@ function AdminLayoutInner() {
 
         {/* Content Outlet */}
         <main className="admin-content">
-          <Outlet />
+          <div key={location.pathname} className="anim-fade-up">
+            <Outlet />
+          </div>
         </main>
       </div>
     </div>

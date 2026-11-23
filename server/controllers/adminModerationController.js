@@ -82,13 +82,21 @@ const resolveModerationReport = async (req, res) => {
     // Take action on target item if needed
     if (actionTaken === "content_removed") {
       if (report.targetType === "review") {
-        await Review.findByIdAndUpdate(report.targetId, { status: "removed" });
+        const rev = await Review.findByIdAndUpdate(report.targetId, { status: "removed" });
+        if (rev && rev.institute) {
+          const { updateInstituteRatingSummary } = require("./reviewController");
+          await updateInstituteRatingSummary(rev.institute);
+        }
       } else if (report.targetType === "course") {
         await Course.findByIdAndUpdate(report.targetId, { status: "rejected", rejectionNotes: `Removed via moderation: ${moderatorNotes}` });
       }
     } else if (actionTaken === "content_hidden") {
       if (report.targetType === "review") {
-        await Review.findByIdAndUpdate(report.targetId, { status: "flagged" });
+        const rev = await Review.findByIdAndUpdate(report.targetId, { status: "flagged" });
+        if (rev && rev.institute) {
+          const { updateInstituteRatingSummary } = require("./reviewController");
+          await updateInstituteRatingSummary(rev.institute);
+        }
       } else if (report.targetType === "course") {
         await Course.findByIdAndUpdate(report.targetId, { status: "hidden" });
       }

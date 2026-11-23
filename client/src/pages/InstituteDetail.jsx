@@ -1,7 +1,13 @@
 import { useState, useEffect, useCallback } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useFavorites } from "../context/FavoritesContext";
 import { useInstituteAuth } from "../context/InstituteAuthContext";
+import {
+  addToCompare,
+  removeFromCompare,
+  isInCompare,
+} from "../utils/compareStorage";
 import "../styles/Institutes.css";
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -102,6 +108,67 @@ function formatDate(dateString) {
   });
 }
 
+/* ── Star rating display helper ── */
+function StarRating({ rating = 0, max = 5, size = 16 }) {
+  return (
+    <div style={{ display: "inline-flex", gap: "2px", color: "#f59e0b" }} aria-label={`${rating} out of ${max} stars`}>
+      {Array.from({ length: max }).map((_, i) => (
+        <svg
+          key={i}
+          width={size}
+          height={size}
+          viewBox="0 0 24 24"
+          fill={i < Math.round(rating) ? "#f59e0b" : "none"}
+          stroke="#f59e0b"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+        </svg>
+      ))}
+    </div>
+  );
+}
+
+/* ── Interactive star picker helper ── */
+function StarPicker({ rating, onChange, disabled }) {
+  const [hoverRating, setHoverRating] = useState(0);
+
+  return (
+    <div className="idet-star-picker" role="radiogroup" aria-label="Rating from 1 to 5 stars">
+      {[1, 2, 3, 4, 5].map((val) => {
+        const active = (hoverRating || rating) >= val;
+        return (
+          <button
+            key={val}
+            type="button"
+            className={`idet-star-picker-btn ${active ? "idet-star-picker-btn--active" : ""}`}
+            onMouseEnter={() => !disabled && setHoverRating(val)}
+            onMouseLeave={() => !disabled && setHoverRating(0)}
+            onClick={() => !disabled && onChange(val)}
+            disabled={disabled}
+            aria-label={`${val} star${val > 1 ? "s" : ""}`}
+          >
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill={active ? "#f59e0b" : "none"}
+              stroke={active ? "#f59e0b" : "#cbd5e1"}
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+            </svg>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function InstituteDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -114,6 +181,10 @@ function InstituteDetail() {
   const [error, setError] = useState(null);
   const [is404, setIs404] = useState(false);
 
+  // Published courses from Course model
+  const [instituteCourses, setInstituteCourses] = useState([]);
+  const [loadingCourses, setLoadingCourses] = useState(false);
+
   // Application state
   const [appliedInfo, setAppliedInfo] = useState(null);
   const [showApplyModal, setShowApplyModal] = useState(false);
@@ -124,6 +195,51 @@ function InstituteDetail() {
   const [submitting, setSubmitting] = useState(false);
   const [applyError, setApplyError] = useState("");
   const [applySuccess, setApplySuccess] = useState("");
+
+  // Comparison state
+  const [isCompared, setIsCompared] = useState(() => isInCompare(id));
+
+  // Favorites state
+  const { isFavorite, toggleFavorite, actionPendingId } = useFavorites();
+  const isFav = isFavorite(id);
+
+  // Reviews & Ratings state
+  const [reviews, setReviews] = useState([]);
+  const [ratingSummary, setRatingSummary] = useState({
+    averageRating: 0,
+    totalReviews: 0,
+    distribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+  });
+  const [userReview, setUserReview] = useState(null);
+  const [loadingReviews, setLoadingReviews] = useState(false);
+  const [showReviewForm, setShowReviewForm] = useState(false);
+  const [editingReviewId, setEditingReviewId] = useState(null);
+  const [reviewForm, setReviewForm] = useState({
+    rating: 5,
+    title: "",
+    comment: "",
+  });
+  const [savingReview, setSavingReview] = useState(false);
+  const [reviewFormError, setReviewFormError] = useState("");
+  const [reviewSuccessMsg, setReviewSuccessMsg] = useState("");
+
+  useEffect(() => {
+    setIsCompared(isInCompare(id));
+    const handleSync = () => setIsCompared(isInCompare(id));
+    window.addEventListener("edufind:compare-updated", handleSync);
+    return () => window.removeEventListener("edufind:compare-updated", handleSync);
+  }, [id]);
+
+  const handleToggleCompare = () => {
+    if (isCompared) {
+      removeFromCompare(id);
+    } else {
+      const res = addToCompare(id);
+      if (!res.success) {
+        alert(res.message);
+      }
+    }
+  };
 
   const fetchDetail = useCallback(async () => {
     if (!id) {
@@ -165,6 +281,33 @@ function InstituteDetail() {
   useEffect(() => {
     fetchDetail();
   }, [fetchDetail]);
+
+  // Fetch published courses belonging to this institute
+  useEffect(() => {
+    if (!id) return;
+    let isMounted = true;
+    async function fetchInstituteCourses() {
+      setLoadingCourses(true);
+      try {
+        const res = await fetch(`${API_BASE}/api/courses?instituteId=${id}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (isMounted) {
+            setInstituteCourses(data.courses || []);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to fetch published courses for institute:", err);
+      } finally {
+        if (isMounted) setLoadingCourses(false);
+      }
+    }
+
+    fetchInstituteCourses();
+    return () => {
+      isMounted = false;
+    };
+  }, [id]);
 
   // Check if current student has already applied to this institute
   useEffect(() => {
@@ -212,7 +355,9 @@ function InstituteDetail() {
 
     // Default course to institute's first course or general
     const defaultCourse =
-      Array.isArray(institute?.courses) && institute.courses.length > 0
+      instituteCourses.length > 0
+        ? instituteCourses[0].title
+        : Array.isArray(institute?.courses) && institute.courses.length > 0
         ? institute.courses[0]
         : "General Admission";
 
@@ -237,6 +382,8 @@ function InstituteDetail() {
     setApplySuccess("");
 
     try {
+      const matchedCourse = instituteCourses.find((c) => c.title === applyForm.course);
+
       const res = await fetch(`${API_BASE}/api/applications`, {
         method: "POST",
         headers: {
@@ -245,6 +392,7 @@ function InstituteDetail() {
         },
         body: JSON.stringify({
           instituteId: id,
+          courseId: matchedCourse ? matchedCourse._id : undefined,
           course: applyForm.course,
           statement: applyForm.statement,
         }),
@@ -276,6 +424,189 @@ function InstituteDetail() {
     }
   };
 
+  /* ── Reviews & Ratings Data & Handlers ── */
+  const fetchReviews = useCallback(async () => {
+    if (!id) return;
+    setLoadingReviews(true);
+    try {
+      const headers = {};
+      if (studentToken && isStudentAuth) {
+        headers.Authorization = `Bearer ${studentToken}`;
+      }
+      const res = await fetch(`${API_BASE}/api/reviews/institute/${id}`, { headers });
+      if (res.ok) {
+        const data = await res.json();
+        setReviews(data.reviews || []);
+        if (data.summary) {
+          setRatingSummary(data.summary);
+        }
+        if (data.userReview) {
+          setUserReview(data.userReview);
+        } else {
+          setUserReview(null);
+        }
+      }
+    } catch (err) {
+      console.error("Failed to load reviews:", err);
+    } finally {
+      setLoadingReviews(false);
+    }
+  }, [id, studentToken, isStudentAuth]);
+
+  useEffect(() => {
+    fetchReviews();
+  }, [fetchReviews]);
+
+  const handleOpenCreateReview = () => {
+    if (isInstituteAuth) {
+      alert("Institutes cannot submit reviews. Please sign in with a student account.");
+      return;
+    }
+    if (!isStudentAuth) {
+      navigate("/login", { state: { returnUrl: `/institutes/${id}#reviews-section` } });
+      return;
+    }
+    setEditingReviewId(null);
+    setReviewForm({ rating: 5, title: "", comment: "" });
+    setReviewFormError("");
+    setReviewSuccessMsg("");
+    setShowReviewForm(true);
+  };
+
+  const handleOpenEditReview = (rev) => {
+    setEditingReviewId(rev._id);
+    setReviewForm({
+      rating: rev.rating || 5,
+      title: rev.title || "",
+      comment: rev.comment || "",
+    });
+    setReviewFormError("");
+    setReviewSuccessMsg("");
+    setShowReviewForm(true);
+  };
+
+  const handleSubmitReview = async (e) => {
+    e.preventDefault();
+    if (!isStudentAuth || !studentToken) {
+      setReviewFormError("You must be logged in as a student to submit a review.");
+      return;
+    }
+
+    if (!reviewForm.rating || reviewForm.rating < 1 || reviewForm.rating > 5) {
+      setReviewFormError("Please select a valid rating between 1 and 5 stars.");
+      return;
+    }
+
+    if (!reviewForm.comment || reviewForm.comment.trim().length < 5) {
+      setReviewFormError("Review comment must be at least 5 characters long.");
+      return;
+    }
+
+    setSavingReview(true);
+    setReviewFormError("");
+    setReviewSuccessMsg("");
+
+    try {
+      const url = editingReviewId
+        ? `${API_BASE}/api/reviews/${editingReviewId}`
+        : `${API_BASE}/api/reviews/institute/${id}`;
+      const method = editingReviewId ? "PUT" : "POST";
+
+      const res = await fetch(url, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${studentToken}`,
+        },
+        body: JSON.stringify({
+          rating: Number(reviewForm.rating),
+          title: reviewForm.title.trim(),
+          comment: reviewForm.comment.trim(),
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to save review.");
+      }
+
+      setReviewSuccessMsg(editingReviewId ? "Review updated successfully!" : "Review posted successfully!");
+      setTimeout(() => {
+        setShowReviewForm(false);
+        setEditingReviewId(null);
+        setReviewSuccessMsg("");
+      }, 1200);
+
+      fetchReviews();
+    } catch (err) {
+      setReviewFormError(err.message || "An unexpected error occurred while saving review.");
+    } finally {
+      setSavingReview(false);
+    }
+  };
+
+  const handleDeleteReview = async (reviewId) => {
+    if (!window.confirm("Are you sure you want to delete your review? This action cannot be undone.")) {
+      return;
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/api/reviews/${reviewId}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${studentToken}`,
+        },
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.message || "Failed to delete review.");
+        return;
+      }
+
+      fetchReviews();
+    } catch (err) {
+      alert(err.message || "Failed to delete review.");
+    }
+  };
+
+  const handleReportReview = async (rev) => {
+    const reason = window.prompt(
+      "Why are you reporting this review? (e.g. Inappropriate language, spam, false information):"
+    );
+    if (!reason || !reason.trim()) return;
+
+    try {
+      const res = await fetch(`${API_BASE}/api/reports`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(studentToken ? { Authorization: `Bearer ${studentToken}` } : {}),
+        },
+        body: JSON.stringify({
+          targetType: "review",
+          targetId: rev._id,
+          targetTitle: rev.title || `Review by ${rev.studentName || "Student"}`,
+          reportedContent: rev.comment,
+          reason: reason.trim(),
+          details: `Reported from Institute Detail page for ${name}`,
+          reporterName: student?.name || "Student",
+          reporterEmail: student?.email || "",
+        }),
+      });
+
+      if (res.ok) {
+        alert("Thank you. This review has been submitted for moderation review.");
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data.message || "Failed to submit report.");
+      }
+    } catch (err) {
+      alert("Failed to submit report. Please try again.");
+    }
+  };
+
   /* ── Loading state ── */
   if (loading) {
     return (
@@ -284,9 +615,16 @@ function InstituteDetail() {
           <Link to="/institutes" className="idet-back">
             {Icon.back} Back to Institutes
           </Link>
-          <div className="idet-loading" aria-live="polite" aria-busy="true">
-            <div className="inst-spinner" role="status" aria-label="Loading institute details…" />
-            <p className="inst-loading-text">Loading institute details…</p>
+          <div style={{ marginTop: "1.5rem" }}>
+            <div className="inst-skeleton-card" style={{ marginBottom: "1.5rem" }}>
+              <div className="inst-skeleton-img" style={{ height: "18rem" }} />
+              <div className="inst-skeleton-body" style={{ padding: "2rem" }}>
+                <div className="inst-skeleton-line" style={{ height: "2rem", width: "50%", marginBottom: "0.75rem" }} />
+                <div className="inst-skeleton-line" style={{ height: "1rem", width: "30%", marginBottom: "1.25rem" }} />
+                <div className="inst-skeleton-line" style={{ height: "1rem", width: "100%", marginBottom: "0.5rem" }} />
+                <div className="inst-skeleton-line" style={{ height: "1rem", width: "85%" }} />
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -296,7 +634,7 @@ function InstituteDetail() {
   /* ── Error / Not found state ── */
   if (error || !institute) {
     return (
-      <div className="idet-page">
+      <div className="idet-page anim-fade-up">
         <div className="idet-container">
           <Link to="/institutes" className="idet-back">
             {Icon.back} Back to Institutes
@@ -335,19 +673,25 @@ function InstituteDetail() {
     contactEmail,
     contactPhone,
     image,
+    logo,
+    coverImage,
     isVerified,
   } = institute;
 
   const feesLabel = formatFees(fees);
   const initials  = nameInitials(name);
-  const imgSrc    = image
-    ? image.startsWith("http")
-      ? image
-      : `${API_BASE}/${image.replace(/^\//, "")}`
-    : null;
+
+  const resolveImg = (img) => {
+    if (!img) return null;
+    if (img.startsWith("http://") || img.startsWith("https://")) return img;
+    return `${API_BASE}/${img.replace(/^\//, "")}`;
+  };
+
+  const coverSrc = resolveImg(coverImage || image);
+  const logoSrc  = resolveImg(logo || (!coverImage ? image : null));
 
   return (
-    <div className="idet-page">
+    <div className="idet-page anim-fade-up">
       <div className="idet-container">
         {/* Navigation Breadcrumb */}
         <Link to="/institutes" className="idet-back" id="back-to-institutes-link">
@@ -356,10 +700,10 @@ function InstituteDetail() {
 
         {/* Hero image or banner */}
         <div className="idet-hero-img-wrap">
-          {imgSrc ? (
+          {coverSrc ? (
             <img
-              src={imgSrc}
-              alt={name}
+              src={coverSrc}
+              alt={`${name} Banner`}
               className="idet-hero-img"
               onError={(e) => {
                 e.currentTarget.style.display = "none";
@@ -371,7 +715,7 @@ function InstituteDetail() {
 
           <div
             className="idet-hero-placeholder"
-            style={{ display: imgSrc ? "none" : "flex" }}
+            style={{ display: coverSrc ? "none" : "flex" }}
             aria-hidden="true"
           >
             {initials}
@@ -387,13 +731,111 @@ function InstituteDetail() {
         {/* Main profile card */}
         <article className="idet-card">
           {/* Header */}
-          <div className="idet-card-head">
-            <div>
-              <h1 className="idet-name">{name}</h1>
-              {location && (
-                <span className="idet-location">
-                  {Icon.location} {location}
-                </span>
+          <div className="idet-card-head" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "1.25rem" }}>
+            <div style={{ display: "flex", gap: "1rem", alignItems: "center", flexWrap: "wrap" }}>
+              {logoSrc && (
+                <div className="idet-logo-badge">
+                  <img
+                    src={logoSrc}
+                    alt={`${name} Logo`}
+                    onError={(e) => { e.currentTarget.parentElement.style.display = "none"; }}
+                  />
+                </div>
+              )}
+              <div>
+                <h1 className="idet-name">{name}</h1>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap", marginTop: "0.25rem" }}>
+                  {location && (
+                    <span className="idet-location">
+                      {Icon.location} {location}
+                    </span>
+                  )}
+                  {ratingSummary.totalReviews > 0 ? (
+                  <a
+                    href="#reviews-section"
+                    className="idet-card-rating"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.35rem",
+                      textDecoration: "none",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <StarRating rating={ratingSummary.averageRating} size={15} />
+                    <strong style={{ color: "#92400e" }}>{ratingSummary.averageRating.toFixed(1)}</strong>
+                    <span style={{ color: "#64748b", fontWeight: 500, fontSize: "0.82rem" }}>
+                      ({ratingSummary.totalReviews} {ratingSummary.totalReviews === 1 ? "review" : "reviews"})
+                    </span>
+                  </a>
+                ) : (
+                  <span style={{ fontSize: "0.82rem", color: "#64748b" }}>
+                    ★ No reviews yet
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
+              {/* Favorite Button */}
+              <button
+                type="button"
+                id="institute-favorite-btn"
+                className={`idet-fav-btn ${isFav ? "idet-fav-btn--active" : ""}`}
+                onClick={() => toggleFavorite(institute)}
+                disabled={actionPendingId === id}
+                title={isFav ? "Remove from Favorites" : "Save to Favorites"}
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill={isFav ? "#e11d48" : "none"}
+                  stroke={isFav ? "#e11d48" : "currentColor"}
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                </svg>
+                {isFav ? "Saved in Favorites" : "Save to Favorites"}
+              </button>
+
+              <button
+                type="button"
+                className="inst-clear-btn"
+                style={{
+                  padding: "0.6rem 1rem",
+                  fontSize: "0.85rem",
+                  fontWeight: 700,
+                  border: isCompared ? "1.5px solid #086d7d" : "1.5px solid #cbd5e1",
+                  backgroundColor: isCompared ? "#e0f2fe" : "#ffffff",
+                  color: isCompared ? "#086d7d" : "#475569",
+                  borderRadius: "0.5rem",
+                  cursor: "pointer",
+                }}
+                onClick={handleToggleCompare}
+                title={isCompared ? "Remove from comparison" : "Add to comparison list"}
+              >
+                {isCompared ? "✓ In Comparison" : "+ Add to Compare"}
+              </button>
+
+              {isCompared && (
+                <Link
+                  to="/compare"
+                  style={{
+                    padding: "0.6rem 1rem",
+                    fontSize: "0.85rem",
+                    fontWeight: 700,
+                    backgroundColor: "#086d7d",
+                    color: "#ffffff",
+                    borderRadius: "0.5rem",
+                    textDecoration: "none",
+                  }}
+                >
+                  View Comparison →
+                </Link>
               )}
             </div>
           </div>
@@ -499,19 +941,73 @@ function InstituteDetail() {
               </p>
             </section>
 
-            {/* Courses */}
-            {courses.length > 0 && (
+            {/* Courses & Programs */}
+            {(instituteCourses.length > 0 || (Array.isArray(courses) && courses.length > 0)) && (
               <section aria-labelledby="idet-courses-title">
-                <h2 id="idet-courses-title" className="idet-section-title">
-                  Courses &amp; Programs
-                </h2>
-                <div className="idet-courses-grid">
-                  {courses.map((course, idx) => (
-                    <span key={`${course}-${idx}`} className="idet-course-pill">
-                      {course}
-                    </span>
-                  ))}
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem", flexWrap: "wrap", gap: "0.5rem" }}>
+                  <h2 id="idet-courses-title" className="idet-section-title" style={{ margin: 0 }}>
+                    Courses &amp; Programs
+                  </h2>
+                  <span style={{ fontSize: "0.82rem", color: "var(--color-text-muted)" }}>
+                    {instituteCourses.length > 0
+                      ? `${instituteCourses.length} published ${instituteCourses.length === 1 ? "program" : "programs"}`
+                      : `${courses.length} offered ${courses.length === 1 ? "program" : "programs"}`}
+                  </span>
                 </div>
+
+                {instituteCourses.length > 0 ? (
+                  <div className="idet-rich-courses-grid">
+                    {instituteCourses.map((c) => (
+                      <div key={c._id} className="idet-rich-course-card">
+                        {c.image && (
+                          <div style={{ width: "100%", height: "130px", borderRadius: "8px", overflow: "hidden", marginBottom: "0.75rem" }}>
+                            <img
+                              src={resolveImg(c.image)}
+                              alt={c.title}
+                              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                              onError={(e) => { e.currentTarget.parentElement.style.display = "none"; }}
+                            />
+                          </div>
+                        )}
+                        <div className="idet-rich-course-header">
+                          <span className="idet-rich-course-category">{c.category || "General"}</span>
+                          <span className="idet-rich-course-mode">{c.mode || "Offline"}</span>
+                        </div>
+                        <h3 className="idet-rich-course-title">{c.title}</h3>
+                        {c.description && (
+                          <p className="idet-rich-course-desc">{c.description}</p>
+                        )}
+                        <div className="idet-rich-course-meta">
+                          <span>
+                            <strong>Fees:</strong> {formatFees(c.fees)}
+                          </span>
+                          <span>
+                            <strong>Duration:</strong> {c.duration || "Flexible"}
+                          </span>
+                          <span>
+                            <strong>Level:</strong> {c.level || "All Levels"}
+                          </span>
+                        </div>
+                        <div className="idet-rich-course-footer">
+                          <Link
+                            to={`/courses/${c._id}`}
+                            className="idet-rich-course-link"
+                          >
+                            View Course Details &amp; Apply &rarr;
+                          </Link>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="idet-courses-grid">
+                    {courses.map((course, idx) => (
+                      <span key={`${course}-${idx}`} className="idet-course-pill">
+                        {course}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </section>
             )}
 
@@ -541,6 +1037,322 @@ function InstituteDetail() {
                 </div>
               </section>
             )}
+
+            {/* ── Reviews & Ratings Section ── */}
+            <section id="reviews-section" className="idet-reviews-section" aria-labelledby="idet-reviews-heading">
+              <div className="idet-reviews-head">
+                <div>
+                  <h2 id="idet-reviews-heading" className="idet-section-title" style={{ margin: 0 }}>
+                    Student Reviews &amp; Ratings
+                  </h2>
+                  <p style={{ margin: "0.25rem 0 0", fontSize: "0.88rem", color: "var(--color-text-muted)" }}>
+                    Authentic feedback and ratings from enrolled and prospective students
+                  </p>
+                </div>
+
+                {/* If user hasn't reviewed yet, show write review button */}
+                {!userReview && !showReviewForm && (
+                  <button
+                    type="button"
+                    className="idet-apply-btn"
+                    style={{ padding: "0.55rem 1rem", fontSize: "0.85rem" }}
+                    onClick={handleOpenCreateReview}
+                  >
+                    ★ Write a Review
+                  </button>
+                )}
+              </div>
+
+              {/* Summary Card with Score & Star Distribution */}
+              <div className="idet-rating-summary-card">
+                <div className="idet-rating-big-score">
+                  <span className="idet-big-score-val">{ratingSummary.averageRating.toFixed(1)}</span>
+                  <StarRating rating={ratingSummary.averageRating} size={20} />
+                  <span className="idet-big-score-count">
+                    {ratingSummary.totalReviews} {ratingSummary.totalReviews === 1 ? "student rating" : "student ratings"}
+                  </span>
+                </div>
+
+                <div className="idet-distribution-bars">
+                  {[5, 4, 3, 2, 1].map((star) => {
+                    const count = ratingSummary.distribution?.[star] || 0;
+                    const percent =
+                      ratingSummary.totalReviews > 0
+                        ? Math.round((count / ratingSummary.totalReviews) * 100)
+                        : 0;
+                    return (
+                      <div key={star} className="idet-dist-row">
+                        <span className="idet-dist-star-label">{star} ★</span>
+                        <div
+                          className="idet-dist-track"
+                          role="progressbar"
+                          aria-valuenow={percent}
+                          aria-valuemin="0"
+                          aria-valuemax="100"
+                        >
+                          <div className="idet-dist-fill" style={{ width: `${percent}%` }} />
+                        </div>
+                        <span className="idet-dist-count">{count}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Review Submission / Editing Form Card */}
+              {showReviewForm && (
+                <div className="idet-review-form-card" id="review-form-card">
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      marginBottom: "1rem",
+                    }}
+                  >
+                    <h3
+                      style={{
+                        margin: 0,
+                        fontSize: "1.1rem",
+                        fontWeight: 700,
+                        color: "var(--color-text-dark)",
+                      }}
+                    >
+                      {editingReviewId ? "Edit Your Review" : `Write Your Review for ${name}`}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowReviewForm(false);
+                        setEditingReviewId(null);
+                        setReviewFormError("");
+                      }}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        fontSize: "1.4rem",
+                        cursor: "pointer",
+                        color: "#64748b",
+                      }}
+                      aria-label="Close review form"
+                    >
+                      &times;
+                    </button>
+                  </div>
+
+                  {reviewFormError && (
+                    <div
+                      className="idet-inst-alert idet-inst-alert--error"
+                      style={{ marginBottom: "1rem" }}
+                    >
+                      {reviewFormError}
+                    </div>
+                  )}
+                  {reviewSuccessMsg && (
+                    <div
+                      className="idet-inst-alert idet-inst-alert--success"
+                      style={{ marginBottom: "1rem" }}
+                    >
+                      {reviewSuccessMsg}
+                    </div>
+                  )}
+
+                  <form onSubmit={handleSubmitReview}>
+                    <div style={{ marginBottom: "1.25rem" }}>
+                      <label className="idet-field-label" style={{ marginBottom: "0.4rem" }}>
+                        Your Rating *
+                      </label>
+                      <StarPicker
+                        rating={reviewForm.rating}
+                        onChange={(val) => setReviewForm({ ...reviewForm, rating: val })}
+                        disabled={savingReview}
+                      />
+                    </div>
+
+                    <div className="idet-field-group" style={{ marginBottom: "1rem" }}>
+                      <label htmlFor="review-title" className="idet-field-label">
+                        Review Title / Headline (Optional)
+                      </label>
+                      <input
+                        id="review-title"
+                        type="text"
+                        className="idet-field-input"
+                        placeholder="e.g. Great faculty and practical curriculum"
+                        value={reviewForm.title}
+                        onChange={(e) => setReviewForm({ ...reviewForm, title: e.target.value })}
+                        maxLength={120}
+                        disabled={savingReview}
+                      />
+                    </div>
+
+                    <div className="idet-field-group" style={{ marginBottom: "1.25rem" }}>
+                      <label htmlFor="review-comment" className="idet-field-label">
+                        Your Feedback / Review *
+                      </label>
+                      <textarea
+                        id="review-comment"
+                        className="idet-field-textarea"
+                        rows={4}
+                        placeholder="Share details about teaching quality, infrastructure, batch environment, or overall experience (min 5 characters)..."
+                        value={reviewForm.comment}
+                        onChange={(e) => setReviewForm({ ...reviewForm, comment: e.target.value })}
+                        required
+                        minLength={5}
+                        maxLength={2000}
+                        disabled={savingReview}
+                      />
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          fontSize: "0.78rem",
+                          color: "#64748b",
+                          marginTop: "0.25rem",
+                        }}
+                      >
+                        <span>Minimum 5 characters required</span>
+                        <span>{reviewForm.comment.length}/2000</span>
+                      </div>
+                    </div>
+
+                    <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
+                      <button
+                        type="button"
+                        className="idet-btn-cancel"
+                        onClick={() => {
+                          setShowReviewForm(false);
+                          setEditingReviewId(null);
+                        }}
+                        disabled={savingReview}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        className="idet-apply-btn"
+                        disabled={savingReview}
+                      >
+                        {savingReview
+                          ? "Submitting..."
+                          : editingReviewId
+                          ? "Update Review"
+                          : "Publish Review"}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
+
+              {/* Individual Reviews List */}
+              {loadingReviews ? (
+                <div style={{ textAlign: "center", padding: "2rem", color: "#64748b" }}>
+                  Loading reviews...
+                </div>
+              ) : reviews.length === 0 ? (
+                <div
+                  style={{
+                    textAlign: "center",
+                    padding: "2.5rem 1.5rem",
+                    backgroundColor: "#f8fafc",
+                    borderRadius: "0.75rem",
+                    border: "1px dashed #cbd5e1",
+                    color: "#64748b",
+                    marginTop: "1rem",
+                  }}
+                >
+                  <p style={{ margin: "0 0 0.5rem", fontWeight: 600, color: "#334155" }}>
+                    No reviews yet for {name}
+                  </p>
+                  <p style={{ margin: 0, fontSize: "0.875rem" }}>
+                    Be the first student to review this institute and help other learners make informed decisions!
+                  </p>
+                </div>
+              ) : (
+                <div className="idet-reviews-list">
+                  {reviews.map((rev) => {
+                    const isAuthor =
+                      (userReview && userReview._id === rev._id) ||
+                      (student &&
+                        rev.student &&
+                        (rev.student._id === student._id || rev.student === student._id));
+                    return (
+                      <div key={rev._id} className="idet-review-item" id={`review-${rev._id}`}>
+                        <div className="idet-review-header">
+                          <div>
+                            <div
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "0.5rem",
+                                flexWrap: "wrap",
+                              }}
+                            >
+                              <span className="idet-reviewer-name">
+                                {rev.studentName || rev.student?.name || "Student"}
+                              </span>
+                              {isAuthor && (
+                                <span
+                                  style={{
+                                    backgroundColor: "#e0f2fe",
+                                    color: "#0369a1",
+                                    fontSize: "0.72rem",
+                                    fontWeight: 700,
+                                    padding: "0.15rem 0.45rem",
+                                    borderRadius: "9999px",
+                                  }}
+                                >
+                                  Your Review
+                                </span>
+                              )}
+                              <span className="idet-review-date">{formatDate(rev.createdAt)}</span>
+                            </div>
+                            <div style={{ marginTop: "0.35rem" }}>
+                              <StarRating rating={rev.rating} size={15} />
+                            </div>
+                          </div>
+
+                          {/* Author edit/delete actions OR report action */}
+                          <div className="idet-review-actions">
+                            {isAuthor ? (
+                              <>
+                                <button
+                                  type="button"
+                                  className="idet-review-btn idet-review-btn--edit"
+                                  onClick={() => handleOpenEditReview(rev)}
+                                  title="Edit your review"
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  className="idet-review-btn idet-review-btn--delete"
+                                  onClick={() => handleDeleteReview(rev._id)}
+                                  title="Delete your review"
+                                >
+                                  Delete
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                className="idet-review-btn idet-review-btn--report"
+                                onClick={() => handleReportReview(rev)}
+                                title="Report inappropriate review"
+                              >
+                                Report
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {rev.title && <h4 className="idet-review-title">{rev.title}</h4>}
+                        <p className="idet-review-comment">{rev.comment}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
           </div>
         </article>
       </div>
@@ -612,7 +1424,7 @@ function InstituteDetail() {
                   <label htmlFor="apply-course" className="idet-field-label">
                     Select Program / Course *
                   </label>
-                  {Array.isArray(courses) && courses.length > 0 ? (
+                  {instituteCourses.length > 0 || (Array.isArray(courses) && courses.length > 0) ? (
                     <select
                       id="apply-course"
                       className="idet-field-select"
@@ -620,11 +1432,19 @@ function InstituteDetail() {
                       onChange={(e) => setApplyForm({ ...applyForm, course: e.target.value })}
                       required
                     >
-                      {courses.map((course, idx) => (
-                        <option key={`${course}-${idx}`} value={course}>
-                          {course}
+                      {instituteCourses.map((c) => (
+                        <option key={c._id} value={c.title}>
+                          {c.title} ({c.duration || "Flexible"} • {formatFees(c.fees)})
                         </option>
                       ))}
+                      {Array.isArray(courses) &&
+                        courses
+                          .filter((cName) => !instituteCourses.some((ic) => ic.title === cName))
+                          .map((cName, idx) => (
+                            <option key={`${cName}-${idx}`} value={cName}>
+                              {cName}
+                            </option>
+                          ))}
                       <option value="General Admission">General Admission (Other)</option>
                     </select>
                   ) : (

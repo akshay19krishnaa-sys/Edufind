@@ -16,6 +16,11 @@ const applicationSchema = new mongoose.Schema(
       required: [true, "Institute reference is required"],
       index: true,
     },
+    courseId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Course",
+      index: true,
+    },
     course: {
       type: String,
       trim: true,
@@ -64,8 +69,15 @@ const applicationSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Compound unique index to strictly prevent duplicate applications by the same student to the same institute
-applicationSchema.index({ student: 1, institute: 1 }, { unique: true });
+// Compound unique index: Prevents duplicate applications by the same student to the same course.
+// Uses partialFilterExpression to safely preserve legacy applications where courseId is null or undefined.
+applicationSchema.index(
+  { student: 1, courseId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { courseId: { $exists: true, $type: "objectId" } },
+  }
+);
 
 const Application = mongoose.model("Application", applicationSchema);
 

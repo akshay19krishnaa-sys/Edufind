@@ -233,7 +233,9 @@
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .inst-loading-text {
@@ -695,6 +697,7 @@
   .idet-info-grid {
     grid-template-columns: 1fr 1fr;
   }
+
   .idet-info-item:nth-child(2n) {
     border-right: none;
   }
@@ -760,6 +763,116 @@
   border: 1px solid rgba(31, 138, 138, 0.2);
 }
 
+/* ── Rich Course Cards on Institute Detail ─────────── */
+.idet-rich-courses-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+@media (min-width: 640px) {
+  .idet-rich-courses-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.idet-rich-course-card {
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 1.25rem;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  transition: box-shadow var(--transition-fast), border-color var(--transition-fast);
+}
+
+.idet-rich-course-card:hover {
+  border-color: var(--color-mint);
+  box-shadow: 0 4px 12px rgba(8, 109, 125, 0.08);
+}
+
+.idet-rich-course-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.idet-rich-course-category {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--color-secondary);
+  background: var(--color-mint);
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+}
+
+.idet-rich-course-mode {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+}
+
+.idet-rich-course-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--color-primary);
+  line-height: 1.35;
+}
+
+.idet-rich-course-desc {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.idet-rich-course-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  font-size: 0.8rem;
+  color: #334155;
+  padding-top: 0.4rem;
+  border-top: 1px dashed var(--color-border);
+  margin-top: auto;
+}
+
+.idet-rich-course-meta strong {
+  color: var(--color-primary);
+}
+
+.idet-rich-course-footer {
+  padding-top: 0.5rem;
+}
+
+.idet-rich-course-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--color-secondary);
+  text-decoration: none;
+  transition: color var(--transition-fast);
+}
+
+.idet-rich-course-link:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
 /* ── Contact row ────────────────────────────────────── */
 
 .idet-contact-row {
@@ -816,7 +929,8 @@
 
 /* ── Loading / error states (detail) ───────────────── */
 
-.idet-loading, .idet-error {
+.idet-loading,
+.idet-error {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1041,8 +1155,13 @@
 }
 
 @keyframes idetFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 .idet-modal {
@@ -1059,8 +1178,15 @@
 }
 
 @keyframes idetSlideUp {
-  from { opacity: 0; transform: translateY(16px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .idet-modal-header {
@@ -1204,3 +1330,920 @@
   color: #166534;
 }
 
+/* ── Favorites System ────────────────────────────────── */
+
+.inst-fav-btn {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(4px);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #64748b;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  transition: transform 0.15s ease, color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  z-index: 10;
+}
+
+.inst-fav-btn:hover {
+  transform: scale(1.12);
+  color: #e11d48;
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgba(225, 29, 72, 0.2);
+}
+
+.inst-fav-btn--active {
+  color: #e11d48;
+  background: #ffffff;
+  box-shadow: 0 2px 10px rgba(225, 29, 72, 0.28);
+}
+
+.inst-fav-btn--active svg {
+  fill: #e11d48;
+}
+
+.idet-fav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 1rem;
+  border-radius: 9999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  background: #ffffff;
+  color: #475569;
+  border: 1.5px solid #cbd5e1;
+  transition: all 0.15s ease;
+}
+
+.idet-fav-btn:hover {
+  color: #e11d48;
+  border-color: #fca5a5;
+  background: #fff1f2;
+}
+
+.idet-fav-btn--active {
+  background: #fff1f2;
+  color: #e11d48;
+  border-color: #fca5a5;
+}
+
+.idet-fav-btn--active svg {
+  fill: #e11d48;
+}
+
+.fav-card-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #e11d48;
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.fav-card-remove-btn:hover {
+  background: #ffe4e6;
+  border-color: #fda4af;
+}
+
+/* ── Reviews & Ratings System ────────────────────────── */
+
+.inst-card-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #b45309;
+  background: #fef3c7;
+  padding: 0.15rem 0.5rem;
+  border-radius: 9999px;
+  border: 1px solid #fde68a;
+}
+
+.inst-card-rating svg {
+  color: #f59e0b;
+  fill: #f59e0b;
+}
+
+.idet-reviews-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.idet-rating-summary-card {
+  background: #f8fafc;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg, 12px);
+  padding: 1.5rem;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
+}
+
+@media (min-width: 640px) {
+  .idet-rating-summary-card {
+    grid-template-columns: 200px 1fr;
+    align-items: center;
+    gap: 2rem;
+  }
+}
+
+.idet-rating-big-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0.5rem;
+}
+
+.idet-rating-number {
+  font-size: 3rem;
+  font-weight: 800;
+  color: var(--color-primary);
+  line-height: 1;
+  margin: 0;
+}
+
+.idet-stars-row {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  margin: 0.5rem 0 0.25rem;
+  color: #f59e0b;
+}
+
+.idet-rating-count-sub {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  margin: 0;
+}
+
+.idet-distribution-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  flex: 1;
+}
+
+.idet-dist-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.idet-dist-label {
+  width: 2.5rem;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.idet-dist-track {
+  flex: 1;
+  height: 8px;
+  background: #e2e8f0;
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.idet-dist-fill {
+  height: 100%;
+  background: #f59e0b;
+  border-radius: 9999px;
+  transition: width 0.3s ease;
+}
+
+.idet-dist-percent {
+  width: 2.5rem;
+  text-align: right;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+/* Review Form */
+.idet-review-form-card {
+  background: #ffffff;
+  border: 1.5px solid #086d7d;
+  border-radius: var(--radius-lg, 12px);
+  padding: 1.5rem;
+  box-shadow: 0 4px 14px rgba(8, 109, 125, 0.08);
+}
+
+.idet-star-picker {
+  display: inline-flex;
+  gap: 0.35rem;
+  margin: 0.4rem 0 1rem;
+}
+
+.idet-star-picker-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0.15rem;
+  color: #cbd5e1;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.idet-star-picker-btn:hover {
+  transform: scale(1.2);
+}
+
+.idet-star-picker-btn--active {
+  color: #f59e0b;
+}
+
+/* Individual Reviews */
+.idet-reviews-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.idet-review-item {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 10px);
+  padding: 1.25rem;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  transition: border-color 0.15s ease;
+}
+
+.idet-review-item--author {
+  border-color: #086d7d;
+  background: #fcfefe;
+}
+
+.idet-review-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.idet-reviewer-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.idet-reviewer-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-mint);
+  color: var(--color-secondary);
+  font-size: 0.82rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.idet-reviewer-name {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.idet-review-date {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.idet-review-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.idet-review-comment {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #475569;
+  line-height: 1.6;
+}
+
+.idet-review-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--color-border);
+}
+
+.idet-review-btn {
+  background: transparent;
+  border: none;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  transition: all 0.15s ease;
+}
+
+.idet-review-btn--edit {
+  color: #086d7d;
+}
+
+.idet-review-btn--edit:hover {
+  background: #e0f2fe;
+}
+
+.idet-review-btn--delete {
+  color: #dc2626;
+}
+
+.idet-review-btn--delete:hover {
+  background: #fee2e2;
+}
+
+.idet-review-btn--report {
+  color: #64748b;
+  margin-left: auto;
+}
+
+.idet-review-btn--report:hover {
+  color: #b91c1c;
+  background: #f1f5f9;
+}
+
+/* ── Phase 8: Course Images & Institute Logo ── */
+.course-card-img-wrap {
+  width: 100%;
+  height: 160px;
+  background: #f8fafc;
+  position: relative;
+  overflow: hidden;
+  border-top-left-radius: var(--radius-lg, 0.75rem);
+  border-top-right-radius: var(--radius-lg, 0.75rem);
+}
+
+.course-card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.25s ease;
+}
+
+.inst-card:hover .course-card-img {
+  transform: scale(1.04);
+}
+
+.course-card-img-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+  color: #94a3b8;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.idet-logo-badge {
+  width: 5rem;
+  height: 5rem;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 3px solid #ffffff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #086d7d;
+  flex-shrink: 0;
+}
+
+.idet-logo-badge img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cdet-hero-img-wrap {
+  width: 100%;
+  height: 240px;
+  max-height: 280px;
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 1.5rem;
+  background: #f1f5f9;
+  position: relative;
+}
+
+.cdet-hero-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ============================================================
+   EduFind — Premium UI Enhancement Additions
+   Appended to Institutes.css  |  Upgrades cards, animations
+   ============================================================ */
+
+/* ── Upgraded Card Styles ── */
+
+.inst-card {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-white);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  transition:
+    transform 0.26s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.26s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.22s ease !important;
+  will-change: transform, box-shadow;
+}
+
+@media (hover: hover) {
+  .inst-card:hover {
+    transform: translateY(-3px) !important;
+    box-shadow: 0 12px 28px -4px rgba(18, 53, 91, 0.11), 0 4px 12px -2px rgba(22, 138, 139, 0.08) !important;
+    border-color: rgba(22, 138, 139, 0.36) !important;
+  }
+}
+
+/* Top accent bar on card hover */
+.inst-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--color-secondary), var(--color-accent));
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  z-index: 5;
+}
+
+@media (hover: hover) {
+  .inst-card:hover::before {
+    transform: scaleX(1);
+  }
+}
+
+/* Card image zoom on hover */
+.inst-card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.35s cubic-bezier(0.2, 0, 0, 1) !important;
+}
+
+@media (hover: hover) {
+  .inst-card:hover .inst-card-img {
+    transform: scale(1.035) !important;
+  }
+}
+
+/* ── View button upgrade ── */
+.inst-view-btn {
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-light) 100%) !important;
+  transition:
+    transform var(--transition-spring),
+    box-shadow var(--transition-base),
+    background var(--transition-base) !important;
+  letter-spacing: -0.01em !important;
+  font-weight: 700 !important;
+}
+
+.inst-view-btn:hover {
+  transform: translateY(-1.5px) !important;
+  box-shadow: var(--shadow-primary) !important;
+}
+
+.inst-view-btn:active {
+  transform: scale(0.985) !important;
+}
+
+/* ── Favorite button premium style ── */
+.inst-fav-btn {
+  position: absolute;
+  top: 0.65rem;
+  left: 0.65rem;
+  width: 36px;
+  height: 36px;
+  border-radius: 50% !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #64748b;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1) !important;
+  transition:
+    transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1),
+    color 0.18s ease,
+    background-color 0.18s ease,
+    box-shadow 0.18s ease !important;
+  z-index: 10;
+}
+
+@media (hover: hover) {
+  .inst-fav-btn:hover {
+    transform: scale(1.12) !important;
+    color: #e11d48 !important;
+    background-color: #ffffff !important;
+    box-shadow: 0 4px 14px rgba(225, 29, 72, 0.25) !important;
+  }
+}
+
+.inst-fav-btn:active {
+  transform: scale(0.92) !important;
+}
+
+.inst-fav-btn--active {
+  color: #e11d48 !important;
+  background-color: #ffffff !important;
+  animation: heartBeat 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+}
+
+/* ── Card Compare Toggle Button ── */
+.inst-compare-toggle-btn {
+  padding: 0.55rem 0.8rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  border: 1.5px solid var(--color-border);
+  background-color: var(--color-white);
+  color: var(--color-text-muted);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease !important;
+}
+
+@media (hover: hover) {
+  .inst-compare-toggle-btn:hover {
+    transform: translateY(-1px) !important;
+    border-color: var(--color-secondary) !important;
+    color: var(--color-secondary) !important;
+    background-color: var(--color-mint) !important;
+    box-shadow: 0 2px 8px rgba(22, 138, 139, 0.14) !important;
+  }
+}
+
+.inst-compare-toggle-btn:active {
+  transform: scale(0.98) !important;
+}
+
+.inst-compare-toggle-btn--active {
+  border-color: var(--color-secondary) !important;
+  background-color: var(--color-mint) !important;
+  color: var(--color-secondary) !important;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(22, 138, 139, 0.15);
+}
+
+@keyframes heartBeat {
+  0% {
+    transform: scale(1);
+  }
+
+  30% {
+    transform: scale(1.3);
+  }
+
+  60% {
+    transform: scale(0.95);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* ── Loading skeletons ── */
+.inst-skeleton-card {
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+
+.inst-skeleton-img {
+  height: 11rem;
+  background: linear-gradient(90deg, #f1f5f9 25%, #e8edf2 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite linear;
+}
+
+.inst-skeleton-body {
+  padding: 1.15rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.inst-skeleton-line {
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, #f1f5f9 25%, #e8edf2 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite linear;
+}
+
+/* ── Grade badge for rating ── */
+.inst-rating-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.22rem 0.6rem;
+  background: rgba(244, 201, 93, 0.14);
+  border: 1px solid rgba(244, 201, 93, 0.3);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #92400e;
+}
+
+/* ── Compare button ── */
+.inst-compare-btn {
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast),
+    transform var(--transition-spring) !important;
+}
+
+.inst-compare-btn:hover {
+  transform: scale(1.03) !important;
+}
+
+/* ── Hero search enhancement ── */
+.inst-search {
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast) !important;
+}
+
+.inst-search:focus {
+  transform: none !important;
+  border-color: var(--color-secondary) !important;
+  box-shadow: 0 0 0 4px rgba(22, 138, 139, 0.12) !important;
+}
+
+/* ── Results count bar upgrade ── */
+.inst-results-bar {
+  position: relative;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--color-border-subtle);
+  margin-bottom: 1.5rem !important;
+}
+
+/* ── Stagger grid animation ── */
+.inst-grid .inst-card {
+  animation: fadeInUp 0.5s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.inst-grid .inst-card:nth-child(1) {
+  animation-delay: 0.05s;
+}
+
+.inst-grid .inst-card:nth-child(2) {
+  animation-delay: 0.1s;
+}
+
+.inst-grid .inst-card:nth-child(3) {
+  animation-delay: 0.15s;
+}
+
+.inst-grid .inst-card:nth-child(4) {
+  animation-delay: 0.2s;
+}
+
+.inst-grid .inst-card:nth-child(5) {
+  animation-delay: 0.25s;
+}
+
+.inst-grid .inst-card:nth-child(6) {
+  animation-delay: 0.3s;
+}
+
+.inst-grid .inst-card:nth-child(n+7) {
+  animation-delay: 0.35s;
+}
+
+/* ── Institute detail hero upgrade ── */
+.idet-hero-img-wrap {
+  box-shadow: 0 8px 32px rgba(23, 59, 94, 0.14) !important;
+  overflow: hidden;
+  transition: box-shadow var(--transition-base);
+}
+
+.idet-hero-img {
+  transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+.idet-hero-img-wrap:hover .idet-hero-img {
+  transform: scale(1.03);
+}
+
+/* ── Detail card hover effects ── */
+.idet-rich-course-card {
+  transition:
+    transform var(--transition-base),
+    box-shadow var(--transition-base),
+    border-color var(--transition-base) !important;
+}
+
+.idet-rich-course-card:hover {
+  transform: translateY(-3px) !important;
+  box-shadow: 0 8px 24px rgba(8, 109, 125, 0.12) !important;
+  border-color: rgba(22, 138, 139, 0.3) !important;
+}
+
+/* ── Detail info grid hover ── */
+.idet-info-item {
+  transition: background var(--transition-fast) !important;
+}
+
+.idet-info-item:hover {
+  background: rgba(22, 138, 139, 0.03) !important;
+}
+
+/* ── Spinner upgrade ── */
+.inst-spinner {
+  border: 3px solid rgba(22, 138, 139, 0.15) !important;
+  border-top-color: var(--color-secondary) !important;
+  animation: spin 0.7s linear infinite !important;
+}
+
+/* ── Empty / Error states ── */
+.inst-empty,
+.inst-error {
+  animation: fadeInUp 0.5s ease both;
+}
+
+/* ── Compare bar pill ── */
+.compare-bar-pill {
+  transition: transform var(--transition-spring), box-shadow var(--transition-fast);
+}
+
+.compare-bar-pill:hover {
+  transform: scale(1.03);
+}
+
+/* ── Page hero entrance ── */
+.inst-hero {
+  animation: fadeInUp 0.6s cubic-bezier(0.4, 0, 0.2, 1) both !important;
+}
+
+.inst-hero-inner {
+  animation: fadeInUp 0.65s cubic-bezier(0.4, 0, 0.2, 1) 0.1s both !important;
+}
+
+/* ── Filter bar entrance ── */
+.inst-toolbar {
+  animation: fadeInUp 0.6s cubic-bezier(0.4, 0, 0.2, 1) 0.15s both !important;
+}
+
+/* ── Course pills hover ── */
+.inst-course-pill {
+  transition: background var(--transition-fast), color var(--transition-fast), transform var(--transition-fast) !important;
+}
+
+.inst-course-pill:hover {
+  background: rgba(22, 138, 139, 0.14) !important;
+  transform: translateY(-1px) !important;
+}
+
+/* ── Back link hover ── */
+.idet-back {
+  transition: color var(--transition-fast), transform var(--transition-hover) !important;
+  gap: 0.4rem !important;
+}
+
+@media (hover: hover) {
+  .idet-back:hover {
+    color: var(--color-secondary) !important;
+    transform: translateX(-3px) !important;
+  }
+
+  .idet-apply-btn {
+    transition: transform var(--transition-lift), box-shadow var(--transition-lift), background-color var(--transition-fast) !important;
+  }
+
+  .idet-apply-btn:hover:not(:disabled) {
+    transform: translateY(-2px) !important;
+    box-shadow: 0 6px 18px rgba(31, 138, 138, 0.32) !important;
+  }
+
+  .idet-apply-btn:active:not(:disabled) {
+    transform: scale(0.985) !important;
+  }
+
+  .idet-btn-cancel {
+    transition: all var(--transition-fast);
+  }
+
+  .idet-btn-cancel:hover {
+    background: #f1f5f9;
+    color: var(--color-primary);
+    transform: translateY(-1px);
+  }
+
+  .idet-btn-cancel:active {
+    transform: scale(0.98);
+  }
+
+  .idet-modal-close {
+    transition: transform var(--transition-fast), color var(--transition-fast);
+  }
+
+  .idet-modal-close:hover {
+    color: var(--color-primary);
+    transform: scale(1.15) rotate(90deg);
+  }
+
+  .idet-review-btn {
+    transition: transform var(--transition-fast), background-color var(--transition-fast), color var(--transition-fast);
+  }
+
+  .idet-review-btn:hover {
+    transform: translateY(-1px);
+  }
+
+  .idet-review-btn:active {
+    transform: scale(0.95);
+  }
+
+  .inst-retry-btn {
+    transition: transform var(--transition-lift), box-shadow var(--transition-lift), background-color var(--transition-fast) !important;
+  }
+
+  .inst-retry-btn:hover {
+    transform: translateY(-1.5px) !important;
+    box-shadow: 0 4px 12px rgba(22, 138, 139, 0.2) !important;
+  }
+
+  .inst-retry-btn:active {
+    transform: scale(0.985) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .idet-back,
+  .idet-apply-btn,
+  .idet-btn-cancel,
+  .idet-modal-close,
+  .idet-review-btn,
+  .inst-retry-btn,
+  .inst-card,
+  .inst-view-btn,
+  .inst-fav-btn,
+  .inst-compare-btn,
+  .idet-hero-img,
+  .idet-rich-course-card {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
