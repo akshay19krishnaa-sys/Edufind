@@ -5,6 +5,7 @@ const path = require("path");
 require("dotenv").config({ path: path.join(__dirname, ".env") });
 const mongoose = require("mongoose");
 
+const connectDB = require("./config/db");
 const instituteRoutes = require("./routes/instituteRoutes");
 const studentAuthRoutes = require("./routes/studentAuthRoutes");
 const applicationRoutes = require("./routes/applicationRoutes");
@@ -15,7 +16,6 @@ const adminRoutes = require("./routes/adminRoutes");
 const reportRoutes = require("./routes/reportRoutes");
 const uploadRoutes = require("./routes/uploadRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
-const { initializeAdminSystem } = require("./utils/adminSetup");
 
 const app = express();
 
@@ -56,8 +56,23 @@ app.use(
 
 app.use(express.json());
 
-// Serve uploaded assets statically
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+// Ensure MongoDB connection is established for every serverless invocation
+app.use("/api", async (req, res, next) => {
+  if (req.path === "/health") {
+    return next();
+  }
+  try {
+    await connectDB();
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Serve uploaded assets statically (local development fallback)
+if (!process.env.VERCEL) {
+  app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+}
 
 app.use("/api/institutes", instituteRoutes);
 app.use("/api/auth", studentAuthRoutes);
@@ -71,7 +86,12 @@ app.use("/api/upload", uploadRoutes);
 app.use("/api/payments", paymentRoutes);
 
 // Health check endpoint
-app.get("/api/health", (req, res) => {
+app.get("/api/health", async (req, res) => {
+  try {
+    await connectDB();
+  } catch {
+    // Report disconnected state cleanly below
+  }
   res.status(200).json({
     status: "ok",
     timestamp: new Date().toISOString(),
@@ -105,24 +125,25 @@ app.use((err, req, res, next) => {
 
 const PORT = process.env.PORT || 5000;
 
-if (!process.env.MONGO_URI) {
-  console.error("MONGO_URI is missing in .env file");
-  process.exit(1);
+// Start local HTTP server only when executed directly (never in Vercel Serverless)
+if (require.main === module && !process.env.VERCEL) {
+  if (!process.env.MONGO_URI) {
+    console.error("MONGO_URI is missing in .env file");
+    process.exit(1);
+  }
+
+  connectDB()
+    .then(() => {
+      console.log("MongoDB connected successfully");
+      app.listen(PORT, "0.0.0.0", () => {
+        console.log(`Server running on port ${PORT}`);
+      });
+    })
+    .catch((error) => {
+      console.error("MongoDB connection failed:", error.message);
+      process.exit(1);
+    });
 }
 
-mongoose
-  .connect(process.env.MONGO_URI)
-  .then(async () => {
-    console.log("MongoDB connected successfully");
-
-    // Initialize baseline admin account and platform settings if not present
-    await initializeAdminSystem();
-
-    app.listen(PORT, "0.0.0.0", () => {
-      console.log(`Server running on port ${PORT}`);
-    });
-  })
-  .catch((error) => {
-    console.error("MongoDB connection failed:", error.message);
-  });
+module.exports = app;
 

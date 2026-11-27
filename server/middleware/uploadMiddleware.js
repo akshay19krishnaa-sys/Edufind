@@ -2,9 +2,11 @@ const path = require("path");
 const fs = require("fs");
 const crypto = require("crypto");
 const multer = require("multer");
+const { isCloudinaryConfigured } = require("../config/cloudinary");
 
-// Base upload directory
+// Base upload directory (used only for local disk fallback in development)
 const UPLOAD_ROOT = path.join(__dirname, "..", "uploads");
+const IS_SERVERLESS = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
 
 // Supported image formats
 const ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -12,22 +14,21 @@ const ALLOWED_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp"];
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 
 /**
- * Configure disk storage for a given subfolder
+ * Configure disk storage for a given subfolder (lazy dir creation on upload only)
  */
 function createDiskStorage(subfolder) {
   const targetDir = path.join(UPLOAD_ROOT, subfolder);
 
-  // Auto-create directory if it doesn't exist
-  if (!fs.existsSync(targetDir)) {
-    fs.mkdirSync(targetDir, { recursive: true });
-  }
-
   return multer.diskStorage({
     destination: (req, file, cb) => {
-      if (!fs.existsSync(targetDir)) {
-        fs.mkdirSync(targetDir, { recursive: true });
+      try {
+        if (!fs.existsSync(targetDir)) {
+          fs.mkdirSync(targetDir, { recursive: true });
+        }
+        cb(null, targetDir);
+      } catch (err) {
+        cb(err);
       }
-      cb(null, targetDir);
     },
     filename: (req, file, cb) => {
       const ext = path.extname(file.originalname).toLowerCase();
@@ -60,11 +61,17 @@ function imageFileFilter(req, file, cb) {
 }
 
 /**
- * Factory to create a multer upload handler with standard limits and filters
+ * Factory to create a multer upload handler with standard limits and filters.
+ * Uses memoryStorage on Vercel Serverless or when Cloudinary is active to avoid read-only FS errors.
  */
 function createUploader(subfolder) {
+  const storage =
+    IS_SERVERLESS || isCloudinaryConfigured()
+      ? multer.memoryStorage()
+      : createDiskStorage(subfolder);
+
   return multer({
-    storage: createDiskStorage(subfolder),
+    storage,
     limits: {
       fileSize: MAX_FILE_SIZE,
       files: 1,

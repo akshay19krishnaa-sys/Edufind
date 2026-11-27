@@ -81,6 +81,46 @@ async function uploadToCloudinary(localFilePath, folder = "edufind") {
 }
 
 /**
+ * Upload an in-memory file buffer directly to Cloudinary (ideal for Vercel Serverless)
+ * @param {Buffer} fileBuffer - Multer memoryStorage buffer
+ * @param {string} folder - Target folder in Cloudinary (e.g. "edufind/institutes")
+ * @returns {Promise<{ url: string, publicId: string }>}
+ */
+function uploadBufferToCloudinary(fileBuffer, folder = "edufind") {
+  if (!isCloudinaryConfigured()) {
+    return Promise.reject(
+      new Error(
+        "Cloudinary is not properly configured. Please check CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET."
+      )
+    );
+  }
+
+  return new Promise((resolve, reject) => {
+    const uploadStream = cloudinary.uploader.upload_stream(
+      {
+        folder,
+        resource_type: "image",
+        transformation: [
+          { quality: "auto" },
+          { fetch_format: "auto" },
+        ],
+      },
+      (error, result) => {
+        if (error) {
+          return reject(error);
+        }
+        return resolve({
+          url: result.secure_url || result.url,
+          publicId: result.public_id,
+        });
+      }
+    );
+
+    uploadStream.end(fileBuffer);
+  });
+}
+
+/**
  * Delete an image asset from Cloudinary by its public ID
  * @param {string} publicId - Cloudinary public ID
  */
@@ -102,6 +142,7 @@ module.exports = {
   cloudinary,
   isCloudinaryConfigured,
   uploadToCloudinary,
+  uploadBufferToCloudinary,
   deleteFromCloudinary,
 };
 

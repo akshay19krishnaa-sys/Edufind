@@ -2,6 +2,7 @@ const path = require("path");
 const fs = require("fs");
 const {
   uploadToCloudinary,
+  uploadBufferToCloudinary,
   deleteFromCloudinary,
   isCloudinaryConfigured,
 } = require("../config/cloudinary");
@@ -86,17 +87,29 @@ function getPublicUrl(file, subfolder) {
 async function processUploadedFile(file, subfolder) {
   if (!file) return { url: "", publicId: "" };
 
+  const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+
   if (isCloudinaryConfigured()) {
     try {
       const folder = `edufind/${subfolder}`;
-      const result = await uploadToCloudinary(file.path, folder);
+      const result = file.buffer
+        ? await uploadBufferToCloudinary(file.buffer, folder)
+        : await uploadToCloudinary(file.path, folder);
+
       return {
         url: result.url,
         publicId: result.publicId,
       };
     } catch (err) {
+      if (isServerless) {
+        throw new Error(`Cloudinary upload failed in serverless environment: ${err.message}`);
+      }
       console.warn("Cloudinary upload failed, falling back to local storage:", err.message);
     }
+  } else if (isServerless) {
+    throw new Error(
+      "Cloudinary credentials are required for image uploads in Vercel serverless deployment."
+    );
   }
 
   return {
