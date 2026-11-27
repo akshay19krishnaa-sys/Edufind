@@ -19,22 +19,36 @@ const { initializeAdminSystem } = require("./utils/adminSetup");
 
 const app = express();
 
-// Configurable CORS support
+// Configurable CORS support (normalizes trailing slashes for production/Vercel domains)
 const allowedOrigins = process.env.CLIENT_URL
-  ? process.env.CLIENT_URL.split(",").map((s) => s.trim())
+  ? process.env.CLIENT_URL.split(",").map((s) => s.trim().replace(/\/$/, ""))
   : ["http://localhost:5173", "http://localhost:5174", "http://localhost:3000"];
 
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow requests with no origin (curl, mobile apps, same-origin, server-to-server)
-      if (!origin || !process.env.NODE_ENV || process.env.NODE_ENV === "development") {
+      // Allow requests with no origin (curl, mobile apps, server-to-server)
+      if (!origin) {
         return callback(null, true);
       }
-      if (allowedOrigins.indexOf(origin) !== -1 || allowedOrigins.includes("*")) {
+
+      // Allow all origins in non-production environments
+      if (!process.env.NODE_ENV || process.env.NODE_ENV === "development") {
         return callback(null, true);
       }
-      return callback(null, true); // Fallback safely
+
+      const normalizedOrigin = origin.replace(/\/$/, "");
+      if (allowedOrigins.includes("*") || allowedOrigins.includes(normalizedOrigin)) {
+        return callback(null, true);
+      }
+
+      // Allow Vercel preview deployments when a Vercel domain is configured
+      const hasVercelOrigin = allowedOrigins.some((o) => o.endsWith(".vercel.app"));
+      if (hasVercelOrigin && normalizedOrigin.endsWith(".vercel.app")) {
+        return callback(null, true);
+      }
+
+      return callback(new Error(`CORS policy: Origin ${origin} is not allowed`));
     },
     credentials: true,
   })
@@ -104,7 +118,7 @@ mongoose
     // Initialize baseline admin account and platform settings if not present
     await initializeAdminSystem();
 
-    app.listen(PORT, () => {
+    app.listen(PORT, "0.0.0.0", () => {
       console.log(`Server running on port ${PORT}`);
     });
   })
