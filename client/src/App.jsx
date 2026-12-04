@@ -14,7 +14,15 @@ import Favorites from "./pages/Favorites";
 import NotFound from "./pages/NotFound";
 import InstituteLogin from "./pages/institute/InstituteLogin";
 import InstituteRegister from "./pages/institute/InstituteRegister";
-import InstituteDashboard from "./pages/institute/InstituteDashboard";
+import InstituteLayout from "./layouts/InstituteLayout";
+import InstituteOverview from "./pages/institute/InstituteOverview";
+import InstituteCourses from "./pages/institute/InstituteCourses";
+import InstituteApplications from "./pages/institute/InstituteApplications";
+import InstituteStudents from "./pages/institute/InstituteStudents";
+import InstitutePayments from "./pages/institute/InstitutePayments";
+import InstituteReviews from "./pages/institute/InstituteReviews";
+import InstituteProfile from "./pages/institute/InstituteProfile";
+import InstituteSettings from "./pages/institute/InstituteSettings";
 import StudentDashboard from "./pages/student/StudentDashboard";
 import ProtectedRoute from "./components/ProtectedRoute";
 
@@ -59,9 +67,19 @@ function App() {
         <Route path="/student/dashboard" element={<StudentDashboard />} />
       </Route>
 
-      {/* Protected institute routes */}
+      {/* Protected institute workspace routes */}
       <Route element={<ProtectedRoute requiredRole="institute" />}>
-        <Route path="/institute/dashboard" element={<InstituteDashboard />} />
+        <Route path="/institute" element={<InstituteLayout />}>
+          <Route path="dashboard" element={<InstituteOverview />} />
+          <Route path="overview" element={<InstituteOverview />} />
+          <Route path="courses" element={<InstituteCourses />} />
+          <Route path="applications" element={<InstituteApplications />} />
+          <Route path="students" element={<InstituteStudents />} />
+          <Route path="payments" element={<InstitutePayments />} />
+          <Route path="reviews" element={<InstituteReviews />} />
+          <Route path="profile" element={<InstituteProfile />} />
+          <Route path="settings" element={<InstituteSettings />} />
+        </Route>
       </Route>
 
       {/* Public Admin Login route */}

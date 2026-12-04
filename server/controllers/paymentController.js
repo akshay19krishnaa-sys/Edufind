@@ -446,9 +446,75 @@ module.exports = {
   getMyEnrollments,
   getMyPayments,
   checkCourseEnrollment,
+  getInstituteEnrollments,
+  getInstituteTransactions,
   generateTestSignature,
   generateTestSignatureEndpoint,
 };
+
+/**
+ * 7. Institute's Enrolled Students
+ * GET /api/payments/institute-enrollments
+ * Protected: Institute only
+ */
+async function getInstituteEnrollments(req, res) {
+  try {
+    const instituteId = req.user?.id || req.user?._id;
+    const enrollments = await Enrollment.find({ institute: instituteId })
+      .populate("student", "name email phone qualification")
+      .populate("course", "title category fees duration level mode")
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      count: enrollments.length,
+      enrollments,
+    });
+  } catch (error) {
+    console.error("Fetch Institute Enrollments Error:", error);
+    return res.status(500).json({
+      message: "Failed to fetch enrolled students",
+      error: error.message,
+    });
+  }
+}
+
+/**
+ * 8. Institute's Payment Transactions & Revenue Summary
+ * GET /api/payments/institute-transactions
+ * Protected: Institute only
+ */
+async function getInstituteTransactions(req, res) {
+  try {
+    const instituteId = req.user?.id || req.user?._id;
+    const transactions = await Transaction.find({ institute: instituteId })
+      .populate("student", "name email phone")
+      .populate("course", "title category fees duration")
+      .sort({ createdAt: -1 });
+
+    const totalRevenue = transactions
+      .filter((t) => t.status === "completed")
+      .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+
+    return res.status(200).json({
+      success: true,
+      count: transactions.length,
+      summary: {
+        totalRevenue,
+        completedCount: transactions.filter((t) => t.status === "completed").length,
+        pendingCount: transactions.filter((t) => t.status === "pending").length,
+        failedCount: transactions.filter((t) => t.status === "failed").length,
+      },
+      transactions,
+    });
+  } catch (error) {
+    console.error("Fetch Institute Transactions Error:", error);
+    return res.status(500).json({
+      message: "Failed to fetch institute transactions",
+      error: error.message,
+    });
+  }
+}
 
 /**
  * 6. Generate Cryptographic Test Signature Endpoint

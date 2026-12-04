@@ -7,11 +7,15 @@ const {
   getMyEnrollments,
   getMyPayments,
   checkCourseEnrollment,
+  getInstituteEnrollments,
+  getInstituteTransactions,
   generateTestSignatureEndpoint,
 } = require("../controllers/paymentController");
 
-// All payment and enrollment operations require authenticated student
+// Student routes
 const requireStudent = [verifyToken, requireRole("student")];
+// Institute routes
+const requireInstitute = [verifyToken, requireRole("institute")];
 
 // 1. Create payment order for a course
 router.post("/create-order", requireStudent, createCoursePaymentOrder);
@@ -30,6 +34,10 @@ router.get("/my-payments", requireStudent, getMyPayments);
 
 // 6. Check if current student is enrolled in a specific course
 router.get("/check-enrollment/:courseId", requireStudent, checkCourseEnrollment);
+
+// 7. Institute-scoped enrollments & payment transactions
+router.get("/institute-enrollments", requireInstitute, getInstituteEnrollments);
+router.get("/institute-transactions", requireInstitute, getInstituteTransactions);
 
 module.exports = router;
 
