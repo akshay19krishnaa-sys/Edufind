@@ -16,43 +16,59 @@ const adminRoutes = require("./routes/adminRoutes");
 const reportRoutes = require("./routes/reportRoutes");
 const uploadRoutes = require("./routes/uploadRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
+const chatRoutes = require("./routes/chatRoutes");
 
 const app = express();
 
-// Configurable CORS support (normalizes trailing slashes for production/Vercel domains)
-const allowedOrigins = process.env.CLIENT_URL
-  ? process.env.CLIENT_URL.split(",").map((s) => s.trim().replace(/\/$/, ""))
-  : ["http://localhost:5173", "http://localhost:5174", "http://localhost:3000"];
+// Explicit production + local development origins (never use "*" with credentials: true)
+const DEFAULT_ALLOWED_ORIGINS = [
+  "https://edufind-psi.vercel.app",
+  "http://localhost:5173",
+  "http://localhost:5174",
+  "http://localhost:3000",
+];
 
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      // Allow requests with no origin (curl, mobile apps, server-to-server)
-      if (!origin) {
-        return callback(null, true);
-      }
+const envOrigins = (process.env.CLIENT_URL || "")
+  .split(",")
+  .map((s) => s.trim().replace(/^["']|["']$/g, "").replace(/\/$/, ""))
+  .filter((origin) => Boolean(origin) && origin !== "*");
 
-      // Allow all origins in non-production environments
-      if (!process.env.NODE_ENV || process.env.NODE_ENV === "development") {
-        return callback(null, true);
-      }
+const allowedOrigins = Array.from(new Set([...DEFAULT_ALLOWED_ORIGINS, ...envOrigins]));
 
-      const normalizedOrigin = origin.replace(/\/$/, "");
-      if (allowedOrigins.includes("*") || allowedOrigins.includes(normalizedOrigin)) {
-        return callback(null, true);
-      }
+const corsOptions = {
+  origin: (origin, callback) => {
+    // Allow requests with no origin (curl, server-to-server, Postman)
+    if (!origin) {
+      return callback(null, true);
+    }
 
-      // Allow Vercel preview deployments when a Vercel domain is configured
-      const hasVercelOrigin = allowedOrigins.some((o) => o.endsWith(".vercel.app"));
-      if (hasVercelOrigin && normalizedOrigin.endsWith(".vercel.app")) {
-        return callback(null, true);
-      }
+    const normalizedOrigin = origin.replace(/\/$/, "");
 
-      return callback(new Error(`CORS policy: Origin ${origin} is not allowed`));
-    },
-    credentials: true,
-  })
-);
+    // Allow all localhost/127.0.0.1 origins in non-production environments
+    if (!process.env.NODE_ENV || process.env.NODE_ENV === "development") {
+      return callback(null, true);
+    }
+
+    if (allowedOrigins.includes(normalizedOrigin)) {
+      return callback(null, true);
+    }
+
+    // Allow Vercel preview deployments for this project/configured Vercel domains
+    const hasVercelOrigin = allowedOrigins.some((o) => o.endsWith(".vercel.app"));
+    if (hasVercelOrigin && normalizedOrigin.endsWith(".vercel.app")) {
+      return callback(null, true);
+    }
+
+    return callback(new Error(`CORS policy: Origin ${origin} is not allowed`));
+  },
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+  optionsSuccessStatus: 204,
+};
+
+app.use(cors(corsOptions));
+app.options("/{*splat}", cors(corsOptions));
 
 app.use(express.json());
 
@@ -84,6 +100,7 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/upload", uploadRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api/chat", chatRoutes);
 
 // Health check endpoint
 app.get("/api/health", async (req, res) => {

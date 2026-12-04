@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useFavorites } from "../../context/FavoritesContext";
 import { getCompareList } from "../../utils/compareStorage";
+import AIChatWidget from "../../components/chat/AIChatWidget";
 import "../../styles/StudentDashboard.css";
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -638,6 +639,7 @@ function StudentDashboard() {
           </div>
         </main>
       </div>
+      <AIChatWidget />
     </div>
   );
 }
